@@ -224,9 +224,9 @@ public sealed class AppBarService(
                     DeferReposition(CurrentWidthPx);
                     break;
 
+                // K3 勘误: 系统对「最大化窗口」同样上报 TRUE, 直接采信会让侧栏在普通桌面
+                // 使用中被反复收进角落。此处用前台窗口实际几何复核, 只认真正铺满显示器的窗口。
                 case AppBarNative.ABN_FULLSCREENAPP: // 授课视频等全屏应用开/关 (K3)
-                                                     // K3 勘误: 系统对「最大化窗口」同样上报 TRUE, 直接采信会让侧栏在普通桌面
-                                                     // 使用中被反复收进角落。此处用前台窗口实际几何复核, 只认真正铺满显示器的窗口。
                     _fullscreen = lParam != 0 && (_fullscreenProbe() ?? true);
                     if (_fullscreen) log?.LogInformation("[AppBar] 判定全屏: 前台窗口 {Class}", DescribeForeground());
                     bus.Publish(new FullscreenAppChanged(_fullscreen));

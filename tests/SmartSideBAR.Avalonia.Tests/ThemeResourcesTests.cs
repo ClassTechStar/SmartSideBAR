@@ -1,5 +1,6 @@
 // M1 主题资源化: Palette → 资源字典的映射契约 (键齐全、模式差异、可覆盖)。
 using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using SmartSideBAR.Avalonia.Ui;
 using SmartSideBAR.Core.Configuration;
@@ -26,7 +27,7 @@ public sealed class ThemeResourcesTests
         ThemeResources.RecFg, ThemeResources.RecSoftBg, ThemeResources.RecBorderFg,
     ];
 
-    [Fact]
+    [AvaloniaFact]
     public void 经典浅色写入全部主题键()
     {
         var dict = new ResourceDictionary();
@@ -61,7 +62,7 @@ public sealed class ThemeResourcesTests
         Assert.Equal(0xD9, onAccentSoft.A);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void 经典面标题用正文色玻璃面用强调色()
     {
         var classic = AppTheme.From(new AppearanceConfig { Theme = "light", LiquidGlass = false });
@@ -77,7 +78,7 @@ public sealed class ThemeResourcesTests
         Assert.Equal(classic.Divider, ColorOf(classicDict, ThemeResources.PanelHeaderBorder));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void 经典面交互色取设计令牌()
     {
         var dict = new ResourceDictionary();
@@ -90,7 +91,7 @@ public sealed class ThemeResourcesTests
         Assert.Equal(Color.Parse(classic.BrandLight!), ColorOf(dict, ThemeResources.RailActive));
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void 重复应用覆盖旧值()
     {
         var dict = new ResourceDictionary();
