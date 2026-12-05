@@ -1,6 +1,7 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 # winget 区域清单 (zh-CN) —— 模板/人工兜底, 日常发版由 winget.yml 自动生成提交
 PackageIdentifier: ClassTechStar.SmartSideBAR
-PackageVersion: 1.6.0
+PackageVersion: 1.8.1
 PackageLocale: zh-CN
 Publisher: ClassTechStar
 PublisherUrl: https://github.com/ClassTechStar
@@ -17,4 +18,6 @@ Description: |-
   工作区一键切换上课/批注模式；希沃式触发条防误触；触屏优先，单手可操作。
 Moniker: smartsidebar
 ManifestType: defaultLocale
-ManifestVersion: 1.6.0
+ManifestVersion: 1.10.0
+
+

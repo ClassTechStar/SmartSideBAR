@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+# winget 安装器清单 (v1.8.1) —— 哈希取自 Release 的 SHA256SUMS.txt。
+# 多文件清单约定：包名/许可证等描述字段只放 locale 清单，这里只留安装器信息。
+PackageIdentifier: ClassTechStar.SmartSideBAR
+PackageVersion: 1.8.1
+Installers:
+  - Architecture: x64
+    InstallerType: inno
+    InstallerUrl: https://github.com/ClassTechStar/SmartSideBAR/releases/download/v1.8.1/SmartSideBAR-v1.8.1-x64-Setup.exe
+    InstallerSha256: 7ED87E631CE4F22233D82AFE652EB1E1BF40384A9039130CE132EEE36CEB0320
+    InstallerSwitches:
+      Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+      SilentWithProgress: /SILENT /NORESTART
+      Interactive: ""
+    Scope: user
+    InstallerLocale: zh-CN
+    UpgradeBehavior: install
+  - Architecture: arm64
+    InstallerType: inno
+    InstallerUrl: https://github.com/ClassTechStar/SmartSideBAR/releases/download/v1.8.1/SmartSideBAR-v1.8.1-arm64-Setup.exe
+    InstallerSha256: EFC634832657E918A70D07500D23058BD240F664E647CCF52F549FC830C55C6E
+    InstallerSwitches:
+      Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+      SilentWithProgress: /SILENT /NORESTART
+      Interactive: ""
+    Scope: user
+    InstallerLocale: zh-CN
+    UpgradeBehavior: install
+ManifestType: installer
+ManifestVersion: 1.10.0
+

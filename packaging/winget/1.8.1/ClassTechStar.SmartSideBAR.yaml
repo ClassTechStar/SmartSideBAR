@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json
+# winget 版本清单 (v1.8.1) —— 首次收录用。
+# 目标路径: microsoft/winget-pkgs/manifests/c/ClassTechStar/SmartSideBAR/1.8.1/
+PackageIdentifier: ClassTechStar.SmartSideBAR
+PackageVersion: 1.8.1
+DefaultLocale: zh-CN
+ManifestType: version
+ManifestVersion: 1.10.0
+

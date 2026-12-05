@@ -1,29 +1,15 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
 # winget 安装器清单 —— 模板/人工兜底。
-# 日常发版不再手改本文件: Release 转正式发布时 .github/workflows/winget.yml
-# 自动生成含真实 SHA256 的 winget-pkgs 提交 PR (P0-2)。仅在机器人不可用时按下述手工更新:
-#   复制本目录三份 yaml → 改 PackageVersion/InstallerUrl/InstallerSha256
-#   (sha256sum dist/*-Setup.exe, 值以 Release 附带的 SHA256SUMS.txt 为准)。
+# 多文件清单约定：包名/许可证等描述字段只放 locale 清单，这里只留安装器信息。
+# 日常发版由 .github/workflows/winget.yml 自动生成含真实 SHA256 的 PR；
+# 手工提交时以 Release 的 SHA256SUMS.txt 为准。
 PackageIdentifier: ClassTechStar.SmartSideBAR
-PackageVersion: 1.6.0
-PackageName: SmartSideBAR
-Publisher: ClassTechStar
-License: Apache-2.0
-LicenseUrl: https://github.com/ClassTechStar/SmartSideBAR/blob/main/LICENSE
-ShortDescription: 常驻教学大屏侧边的快捷操作与设备提醒中心
-PackageUrl: https://github.com/ClassTechStar/SmartSideBAR
-Tags:
-  - teaching
-  - whiteboard
-  - sidebar
-  - annotation
-  - screenshot
-  - seewo
+PackageVersion: 1.8.1
 Installers:
   - Architecture: x64
     InstallerType: inno
-    InstallerUrl: https://github.com/ClassTechStar/SmartSideBAR/releases/download/v1.6.0/SmartSideBAR-v1.6.0-x64-Setup.exe
-    # 占位值: 手工提交前必须替换为 Release SHA256SUMS.txt 中的真实哈希
-    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+    InstallerUrl: https://github.com/ClassTechStar/SmartSideBAR/releases/download/v1.8.1/SmartSideBAR-v1.8.1-x64-Setup.exe
+    InstallerSha256: 7ED87E631CE4F22233D82AFE652EB1E1BF40384A9039130CE132EEE36CEB0320
     InstallerSwitches:
       Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
       SilentWithProgress: /SILENT /NORESTART
@@ -33,9 +19,8 @@ Installers:
     UpgradeBehavior: install
   - Architecture: arm64
     InstallerType: inno
-    InstallerUrl: https://github.com/ClassTechStar/SmartSideBAR/releases/download/v1.6.0/SmartSideBAR-v1.6.0-arm64-Setup.exe
-    # 占位值: 手工提交前必须替换为 Release SHA256SUMS.txt 中的真实哈希
-    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+    InstallerUrl: https://github.com/ClassTechStar/SmartSideBAR/releases/download/v1.8.1/SmartSideBAR-v1.8.1-arm64-Setup.exe
+    InstallerSha256: EFC634832657E918A70D07500D23058BD240F664E647CCF52F549FC830C55C6E
     InstallerSwitches:
       Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
       SilentWithProgress: /SILENT /NORESTART
@@ -44,4 +29,5 @@ Installers:
     InstallerLocale: zh-CN
     UpgradeBehavior: install
 ManifestType: installer
-ManifestVersion: 1.6.0
+ManifestVersion: 1.10.0
+

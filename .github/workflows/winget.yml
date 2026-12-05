@@ -1,7 +1,12 @@
-# winget 渠道自动化 (P0-2): Release 草稿转正式发布时, 自动生成 microsoft/winget-pkgs
-# 提交 PR (manifest 含真实 SHA256)。此前 packaging/winget 手改三份 yaml 的流程已实际失守
-# (1.5.0 从未合入 winget-pkgs), 本工作流取而代之。
-# 前置条件: 仓库配置 WINGET_TOKEN (可创建 microsoft/winget-pkgs PR 的 PAT / 具备该权限的 token)。
+# winget 渠道自动化 (P0-2)：Release 正式发布后，自动向 microsoft/winget-pkgs 提交
+# manifest PR（含真实 SHA256）。
+#
+# 前置条件：
+#   1. 仓库 Secrets 配置 WINGET_TOKEN（经典 PAT，至少 public_repo 权限，可 fork/提 PR）。
+#      未配置时本工作流以 warning 跳过，不把 CI 变红。
+#   2. winget-pkgs 中已有该包至少一个版本。首次收录必须手工提交：
+#      packaging/winget/1.8.1/ 三份清单 → manifests/c/ClassTechStar/SmartSideBAR/1.8.1/
+#      （winget-releaser 不会自动创建新包）。
 name: winget-publish
 
 on:
@@ -12,9 +17,22 @@ jobs:
   winget:
     name: winget-pkgs manifest PR
     runs-on: ubuntu-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
-      - uses: vedantmgoyal9/winget-releaser@v2
+      - name: Check WINGET_TOKEN
+        id: gate
+        shell: bash
+        run: |
+          if [ -z "$WINGET_TOKEN" ]; then
+            echo "has=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::WINGET_TOKEN 未配置，跳过 winget 提交（见 packaging/winget/README.md）"
+          else
+            echo "has=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.has == 'true'
+        uses: vedantmgoyal9/winget-releaser@v2
         with:
           identifier: ClassTechStar.SmartSideBAR
           installers-regex: 'SmartSideBAR-v.*-Setup\.exe$'
-          token: ${{ secrets.WINGET_TOKEN }}
+          token: ${{ env.WINGET_TOKEN }}

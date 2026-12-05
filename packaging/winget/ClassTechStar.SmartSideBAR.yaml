@@ -1,7 +1,10 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json
 # winget 版本清单 —— 模板/人工兜底, 日常发版由 winget.yml 自动生成提交
 # 提交 PR 到 microsoft/winget-pkgs: manifests/c/ClassTechStar/SmartSideBAR/<version>/
 PackageIdentifier: ClassTechStar.SmartSideBAR
-PackageVersion: 1.6.0
+PackageVersion: 1.8.1
 DefaultLocale: zh-CN
 ManifestType: version
-ManifestVersion: 1.6.0
+ManifestVersion: 1.10.0
+
+
