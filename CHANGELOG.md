@@ -20,6 +20,7 @@
 - **P1-F 双入口同步**：新增快捷面板 ↔ 设置页配置同步用例
 - **P2-E 文档对齐**：THREAT_MODEL T1/T2/T4 与代码现状一致；README 增加 SHA256 校验与策略目录 ACL 指引
 - 新增测试 18 项（Core 13 / Avalonia 5），全量 527 → 545
+- CI：修复 release 任务把 ISCC 路径写死为 `Inno Setup 7` 的问题（自动探测 6/7 安装路径）；发布任务不再强制草稿
 
 ### M5 硬编码色清理与 UI 约定检查（2026-11-23）
 - 新增 `scripts/check-ui-conventions.ps1`：页面/面板 code-behind 禁止代码构造控件

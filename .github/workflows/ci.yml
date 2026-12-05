@@ -144,7 +144,18 @@ jobs:
           # 版本号单一事实源: 从 Directory.Build.props 提取后注入, 杜绝 iss 手改失守 (P0-1)
           $ver = [regex]::Match((Get-Content Directory.Build.props -Raw), '<Version>([^<]+)</Version>').Groups[1].Value.Trim()
           if (-not $ver) { throw "Directory.Build.props 中未找到 <Version>" }
-          $iscc = "C:\Program Files (x86)\Inno Setup 7\ISCC.exe"
+          # ISCC 路径随 Inno Setup 版本来回变（6.x 装在 "Inno Setup 6"），不能写死 7
+          $iscc = @(
+            "C:\Program Files\Inno Setup 7\ISCC.exe",
+            "C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe",
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $iscc = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $iscc) { throw "未找到 ISCC.exe（choco install innosetup 后路径异常）" }
           Write-Host "Building x64 installer for version $ver"
           & $iscc /DAppVersion=$ver installer\SmartSideBAR.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC x64 失败: $LASTEXITCODE" }
@@ -174,7 +185,8 @@ jobs:
           Get-Content dist\SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          draft: true
+          # 手动发布用 gh release create；CI 兜底也直接公开，避免把人工发布的 Release 改回草稿
+          draft: false
           files: |
             dist/*-Setup.exe
             dist/SHA256SUMS.txt
