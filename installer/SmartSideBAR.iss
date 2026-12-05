@@ -8,7 +8,7 @@
 
 #define AppName "SmartSideBAR"
 #ifndef AppVersion
-  #define AppVersion "1.8.0"
+  #define AppVersion "1.8.1"
 #endif
 ; 架构注入 (P1-6): CI 对 arm64 构建传 /DAppArch=arm64 /DArchAllowed=arm64 /DAppSrcDir=..\artifacts\app-arm64
 ; 默认 x64, 产物名带架构记号 (SmartSideBAR-vX.Y.Z-x64-Setup.exe), winget/应用内更新按记号选包
@@ -59,7 +59,7 @@ VersionInfoProductVersion={#AppVersion}.0
 VersionInfoProductName={#AppName}
 
 [Messages]
-WelcomeLabel2=这将安装 [name/ver] 到你的电脑。%n%n1.5 版：工作区一键切换（上课/批注模式）、墨迹识别转形、板中板、通知中心、快捷设置大磁贴、希沃式触发条、悬浮球扇形菜单与全屏批注压感笔。%n%n建议先卸载旧版本再继续。
+WelcomeLabel2=这将安装 [name/ver] 到你的电脑。%n%n1.8.1：设置窗与侧栏面板全面 MVVM 化、主题资源化、插件动作契约、策略层属主校验、拖拽/墨迹/打印机轮询等性能修复。%n%n建议先卸载旧版本再继续。
 
 [Files]
 Source: "{#AppSrcDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -90,4 +90,24 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}');
+end;
+
+{ P0-A: 策略层 ACL。ProgramData 默认对 Users 可写，普通账户改 JSON 即可解除课堂管控。
+  仅管理员安装时收紧目录权限（Administrators 完全控制 / Users 只读），幂等；
+  非管理员安装跳过，届时运行时属主校验会把该层判为不受信策略。 }
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  PolicyDir: String;
+begin
+  if CurStep <> ssPostInstall then exit;
+  if not IsAdmin then exit;
+
+  PolicyDir := ExpandConstant('{commonappdata}\SmartSideBAR');
+  ForceDirectories(PolicyDir);
+  Exec(ExpandConstant('{sys}\icacls.exe'),
+    '"' + PolicyDir + '" /inheritance:r' +
+    ' /grant:r *S-1-5-32-544:(OI)(CI)F' +
+    ' /grant:r *S-1-5-32-545:(OI)(CI)RX',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;

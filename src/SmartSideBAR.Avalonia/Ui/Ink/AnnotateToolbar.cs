@@ -4,6 +4,7 @@
 // 选中态 = accent 描边 (KoBar native-calm: 填充/描边变化, 不发光)。
 // 宿主窗口只放 Host 并在需要时调用 Rebuild; 切换级时由本类自换内容。
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -172,6 +173,7 @@ internal sealed class AnnotateToolbar
                 BorderThickness = new Thickness(2),
                 BorderBrush = Brushes.Transparent,
             };
+            AutomationProperties.SetName(btn, $"墨色 {i + 1}");
             btn.Click += (_, _) =>
             {
                 _ink.SetColor(c);
@@ -234,24 +236,37 @@ internal sealed class AnnotateToolbar
         Background = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
     };
 
-    private static Button ToolBtn(string label, Action act, double minWidth = 30) => new()
+    private static Button ToolBtn(string label, Action act, double minWidth = 30)
     {
-        Content = label,
-        Padding = new Thickness(6, 4),
-        MinWidth = minWidth,
-        FontSize = 12,
-        Foreground = Brushes.White,
-        BorderThickness = new Thickness(1.5),
-        BorderBrush = Brushes.Transparent,
-    };
+        var button = new Button
+        {
+            Content = label,
+            Padding = new Thickness(6, 4),
+            MinWidth = minWidth,
+            FontSize = 12,
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(1.5),
+            BorderBrush = Brushes.Transparent,
+        };
+        // P1-E: 工具条按钮只有文字/图形，补 UIA 名称；同时修复此前 act 从未挂到 Click 的缺陷
+        AutomationProperties.SetName(button, label);
+        button.Click += (_, _) => act();
+        return button;
+    }
 
-    private static Button ActionBtn(string label, Action act) => new()
+    private static Button ActionBtn(string label, Action act)
     {
-        Content = label,
-        Padding = new Thickness(8, 4),
-        FontSize = 12,
-        Foreground = Brushes.White,
-    };
+        var button = new Button
+        {
+            Content = label,
+            Padding = new Thickness(8, 4),
+            FontSize = 12,
+            Foreground = Brushes.White,
+        };
+        AutomationProperties.SetName(button, label);
+        button.Click += (_, _) => act();
+        return button;
+    }
 
     private static void MarkActive(List<Button> group, Button active)
     {

@@ -3,7 +3,23 @@
 本项目版本号写在 `Directory.Build.props` 的 `<Version>`。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循语义化版本。
 
-## [未发布]
+## [1.8.1] - 2026-12-06
+
+> 本次发布包含 M0–M5 MVVM 重构、E1/E2 动作契约，以及 v1.8.0 修补方案的落地。
+
+### v1.8.0 修补方案落地（2026-12-06）
+- **P0-A 策略层可信化**：安装器管理员安装时对 `%ProgramData%\SmartSideBAR` 收紧 ACL（幂等）；
+  运行时新增 `IPolicyTrustEvaluator`，非 Administrators/SYSTEM 属主的策略层整层降级并记 warning
+- **P0 级功能缺陷**：批注工具条 `ToolBtn/ActionBtn` 的 Click 从未接线，笔/擦/撤销/存/退出全部失效——已修复并加回归用例
+- **P2-D 配置写入 fsync**：`tmp + flush(true) + rename`，关闭断电截断窗口
+- **P2-A 崩溃文件轮转**：`crash-*.json` 启动时按最近 30 份清理
+- **P2-C 打印机按需轮询**：无打印机时降至 60s 发现节奏，发现设备后回到配置间隔
+- **P1-C 悬浮球拖拽节流**：16ms 最小间隔，松手仍走吸附最终定位
+- **P1-D 单笔点数上限**：超过 2000 点用 RDP 抽稀，压感同步采样
+- **P1-E 无障碍**：悬浮球/扇形项/批注工具条/面板磁贴补 `AutomationProperties.Name`
+- **P1-F 双入口同步**：新增快捷面板 ↔ 设置页配置同步用例
+- **P2-E 文档对齐**：THREAT_MODEL T1/T2/T4 与代码现状一致；README 增加 SHA256 校验与策略目录 ACL 指引
+- 新增测试 18 项（Core 13 / Avalonia 5），全量 527 → 545
 
 ### M5 硬编码色清理与 UI 约定检查（2026-11-23）
 - 新增 `scripts/check-ui-conventions.ps1`：页面/面板 code-behind 禁止代码构造控件

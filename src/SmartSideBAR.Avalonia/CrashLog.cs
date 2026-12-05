@@ -79,6 +79,23 @@ internal static class CrashLog
             Write("TaskScheduler", e.Exception, fatal: false);
             e.SetObserved();
         };
+
+        // P2-A: 结构化崩溃文件原先只增不减，长期运行的教学机会无限累积。
+        PruneStructured();
+    }
+
+    /// <summary>保留最近 30 份 crash-*.json（按最后写入时间）。失败静默。</summary>
+    public static void PruneStructured(int keepNewest = 30)
+    {
+        try
+        {
+            var dir = System.IO.Path.GetDirectoryName(Path)!;
+            LogRotation.PruneNewest(dir, "crash-*.json", keepNewest, DateTime.Now);
+        }
+        catch
+        {
+            // 清理失败不影响启动
+        }
     }
 
     /// <summary>UI 线程取证。必须在 AppBuilder 初始化完成后调用。</summary>

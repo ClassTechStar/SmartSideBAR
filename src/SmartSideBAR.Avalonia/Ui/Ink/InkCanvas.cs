@@ -197,6 +197,8 @@ public sealed class InkCanvas : Control
         }
         else if (_current.Points.Count > 0)
         {
+            // P1-D: 单笔点数硬上限（45 分钟课堂的超长单笔会累积成内存热点）
+            LimitStrokePoints(_current);
             if (_current.Kind == StrokeKind.Pen)
             {
                 // 墨迹识别转形: 命中则整个笔画替换为干净形状 (撤销快照在 BeginStroke 已压栈,
@@ -218,6 +220,31 @@ public sealed class InkCanvas : Control
         _current = null;
         InvalidateVisual();
         StrokesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>P1-D: 超过上限的单笔用 RDP 抽稀，压感数组同步按保留下标采样。</summary>
+    private static void LimitStrokePoints(Stroke stroke)
+    {
+        var max = InkStrokeLimiter.DefaultMaxPointsPerStroke;
+        if (stroke.Points.Count <= max) return;
+
+        var ink = stroke.Points.Select(p => new InkPoint(p.X, p.Y)).ToList();
+        var keep = InkStrokeLimiter.SimplifyIndexes(ink, max);
+        var points = new List<Point>(keep.Count);
+        var pressures = stroke.Pressure is null ? null : new List<double>(keep.Count);
+        foreach (var i in keep)
+        {
+            points.Add(stroke.Points[i]);
+            if (pressures is not null) pressures.Add(stroke.Pressure![i]);
+        }
+
+        stroke.Points.Clear();
+        stroke.Points.AddRange(points);
+        if (pressures is not null && stroke.Pressure is not null)
+        {
+            stroke.Pressure.Clear();
+            stroke.Pressure.AddRange(pressures);
+        }
     }
 
     /// <summary>手绘折线 → 干净形状笔画 (识别失败返回 null, 走原平滑路径)。</summary>

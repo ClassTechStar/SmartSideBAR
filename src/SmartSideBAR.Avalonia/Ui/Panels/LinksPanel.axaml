@@ -76,7 +76,8 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:LinkTile">
-          <Button Classes="linkTile" Classes.add="{Binding IsAdd}" Command="{Binding Command}">
+          <Button Classes="linkTile" Classes.add="{Binding IsAdd}" Command="{Binding Command}"
+                  AutomationProperties.Name="{Binding Name}">
             <StackPanel Spacing="6" VerticalAlignment="Center">
               <Border Width="30" Height="30" CornerRadius="15" IsVisible="{Binding !IsAdd}"
                       HorizontalAlignment="Center" Background="{DynamicResource AccentSoftBg}">

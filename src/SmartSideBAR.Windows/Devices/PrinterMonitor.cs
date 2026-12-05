@@ -33,9 +33,9 @@ public sealed class PrinterMonitor(
         lock (_gate)
         {
             if (_timer is not null) return;
-            var interval = TimeSpan.FromSeconds(Math.Max(3, config.Current.Printer.PollIntervalSec));
-            _timer = new System.Threading.Timer(_ => PollOnce(), null, TimeSpan.Zero, interval);
-            log?.LogInformation("[Printer] 已启动轮询 ({IntervalSec}s)", interval.TotalSeconds);
+            // P2-C: 先枚举一次；无打印机时进入低频"发现"节奏，而不是 3s 常驻空转。
+            _timer = new System.Threading.Timer(_ => PollOnce(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+            log?.LogInformation("[Printer] 已启动按需轮询");
         }
     }
 
@@ -83,23 +83,34 @@ public sealed class PrinterMonitor(
         {
             var printers = Query();
             var hash = string.Join("|", printers.Select(p => $"{p.Name}:{p.WireState}"));
+            var publish = false;
             lock (_gate)
             {
                 // 首轮只建立基线: 否则每次启动都会把「当前所有异常打印机」当成变更弹一堆 Toast
-                if (_lastHash.Length == 0)
+                if (_lastHash.Length == 0) _lastHash = hash;
+                else if (hash != _lastHash)
                 {
                     _lastHash = hash;
-                    return;
+                    publish = PrinterPollPolicy.ShouldPublish(printers.Count);
                 }
-                if (hash == _lastHash) return; // 变更检测: 无变化不广播
-                _lastHash = hash;
+                // 按打印机数量调整下一次轮询节奏（无设备 → 60s 发现一次）
+                var next = PrinterPollPolicy.NextDelay(printers.Count, config.Current.Printer.PollIntervalSec);
+                try { _timer?.Change(next, Timeout.InfiniteTimeSpan); }
+                catch (ObjectDisposedException) { /* 正在停止 */ }
             }
+            if (!publish) return;
             bus.Publish(new PrinterChanged(printers));
             log?.LogInformation("[Printer] 状态变化: {Count} 台", printers.Count);
         }
         catch (Exception ex)
         {
             log?.LogWarning(ex, "[Printer] 轮询异常");
+            // 异常后也要保持轮询，避免一次 WMI 抖动就让监控永久停摆
+            lock (_gate)
+            {
+                try { _timer?.Change(TimeSpan.FromSeconds(PrinterPollPolicy.IdleDiscoverySeconds), Timeout.InfiniteTimeSpan); }
+                catch (ObjectDisposedException) { }
+            }
         }
     }
 

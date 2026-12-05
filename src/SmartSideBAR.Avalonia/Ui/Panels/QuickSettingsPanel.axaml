@@ -99,7 +99,8 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:WorkspaceTile">
               <Button Classes="workspaceTile" Classes.active="{Binding IsActive}"
-                      Command="{Binding Command}" Margin="0,0,5,5">
+                      Command="{Binding Command}" Margin="0,0,5,5"
+                      AutomationProperties.Name="{Binding Name}">
                 <StackPanel Spacing="3" VerticalAlignment="Center">
                   <TextBlock Classes="wsName" Text="{Binding Name}"/>
                   <TextBlock Classes="wsSub" Text="{Binding Subtitle}"/>
@@ -141,7 +142,8 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ToggleTile">
               <Button Classes="toggleTile" Classes.on="{Binding On}"
-                      Command="{Binding Command}" Margin="0,0,5,5">
+                      Command="{Binding Command}" Margin="0,0,5,5"
+                      AutomationProperties.Name="{Binding Label}">
                 <StackPanel Spacing="6" VerticalAlignment="Center">
                   <Ellipse Classes="toggleDot"/>
                   <TextBlock Classes="toggleLabel" Text="{Binding Label}"/>

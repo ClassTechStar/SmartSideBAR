@@ -1,6 +1,7 @@
 // 悬浮球 (§6.14, 对齐 v1.1): floatball-icon 图元圆球 + 拖拽吸附 + 点击展开玻璃扇形菜单
 // (白色 SVG 图标) + 双击开合侧栏。布局算法 = Core.FloatBallLayout (v1.1 逐函数移植)。
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -42,6 +43,7 @@ public sealed class FloatBallWindow : Window
     private readonly DispatcherTimer? _idleTimer;   // 闲时变暗 (config.floatBall.idleDelayMs/idleOpacity 首次接入)
     private readonly double _idleOpacity;
     private DragSample _lastScreenSample;   // P1-1: 上一次指针屏幕采样 (物理像素)
+    private readonly DragThrottle _dragThrottle = new(16); // P1-C: 60fps 节流拖拽写窗口位置
 
     // P1-2: 扇形菜单的角度判定（死区 + 迟滞），替代"必须精确点中按钮"
     private readonly List<Button> _fanButtons = new();
@@ -220,6 +222,8 @@ public sealed class FloatBallWindow : Window
             Child = rim,
             ClipToBounds = true,
         };
+        // P1-E: 悬浮球是纯图标交互，补 UIA 名称供讲述人读出
+        AutomationProperties.SetName(orb, "悬浮球：拖动移动，单击展开快捷菜单");
         return orb;
     }
 
@@ -269,7 +273,7 @@ public sealed class FloatBallWindow : Window
                 new DragSample(_pressWindowPos.X, _pressWindowPos.Y),
                 new DragSample(screen.X, screen.Y),
                 (int)Math.Round(6 * _scale))) _moved = true;
-        if (_moved && !_expanded)
+        if (_moved && !_expanded && _dragThrottle.ShouldApply(Environment.TickCount64))
         {
             Position = new PixelPoint(target.X - _grabOffsetPx.X, target.Y - _grabOffsetPx.Y);
         }
@@ -441,6 +445,8 @@ public sealed class FloatBallWindow : Window
                     new GradientStop(Color.Parse("#99FFFFFF"), 1),
                 },
             };
+            // P1-E: 扇形项无文字标签，按动作 id 补可读名称
+            AutomationProperties.SetName(button, ActionDisplayName(action));
             button.Click += (_, _) =>
             {
                 // 精确点中按钮仍可触发（触屏直接点选）；置位避免释放判定再触发一次
@@ -528,4 +534,18 @@ public sealed class FloatBallWindow : Window
         Canvas.SetLeft(_orb, 0);
         Canvas.SetTop(_orb, 0);
     }
+
+    /// <summary>P1-E: 扇形动作 id → 讲述人可读名称。</summary>
+    private static string ActionDisplayName(string action) => action switch
+    {
+        "capture" => "区域截图",
+        "annotate" => "批注",
+        "longshot" => "长截图",
+        "record" => "录屏",
+        "miniboard" => "板中板",
+        "taskmgr" => "任务管理器",
+        "settings" => "设置",
+        "openSidebar" => "打开侧栏",
+        _ => action,
+    };
 }

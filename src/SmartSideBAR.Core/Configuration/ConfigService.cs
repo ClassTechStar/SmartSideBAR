@@ -46,11 +46,15 @@ public readonly record struct ConfigChange(string Path, JsonNode? Value)
 public sealed class ConfigService(
     ConfigPaths paths,
     IEventBus? bus = null,
-    ILogger<ConfigService>? log = null)
+    ILogger<ConfigService>? log = null,
+    IPolicyTrustEvaluator? policyTrust = null)
 {
     private readonly object _gate = new();
     private JsonNode _root = new JsonObject();
     private SidekickConfig _current = new();
+
+    /// <summary>P0-A: 最近一次加载的策略层是否可信（false = 已按不受信策略降级）。</summary>
+    public bool LastPolicyUntrusted { get; private set; }
 
     /// <summary>
     /// 键级变更订阅与锁定键 (P1-4)。"policy." 段由 ProgramData 策略层下发,
@@ -84,16 +88,27 @@ public sealed class ConfigService(
             var policyPath = File.Exists(paths.ProgramDataConfigPath)
                 ? paths.ProgramDataConfigPath
                 : paths.LegacyProgramDataConfigPath;
+            LastPolicyUntrusted = false;
             if (policyPath is not null && File.Exists(policyPath))
             {
-                // 读取兜底: 同步盘/杀毒软件占用会抛 IOException, 不兜底就是启动即崩
-                var policyText = TryReadFile(policyPath);
-                if (policyText is not null && TryParseNode(policyText, out var policy))
+                // P0-A: 策略层只有由管理员/系统拥有时才作为锁定依据。
+                // 普通用户可写的 ProgramData 文件不能当真 —— 仍读取会给出"已锁"的错觉。
+                if (policyTrust is not null && !policyTrust.IsTrusted(policyPath))
                 {
-                    if (policy is JsonObject policyObj) DeepMerge((JsonObject)_root, policyObj);
-                    log?.LogInformation("[Config] 已加载策略层 {Path}", policyPath);
+                    LastPolicyUntrusted = true;
+                    log?.LogWarning("[Config] 策略层属主不可信, 已降级为不受信策略并忽略: {Path}", policyPath);
                 }
-                else log?.LogWarning("[Config] 策略层读取/解析失败, 忽略: {Path}", policyPath);
+                else
+                {
+                    // 读取兜底: 同步盘/杀毒软件占用会抛 IOException, 不兜底就是启动即崩
+                    var policyText = TryReadFile(policyPath);
+                    if (policyText is not null && TryParseNode(policyText, out var policy))
+                    {
+                        if (policy is JsonObject policyObj) DeepMerge((JsonObject)_root, policyObj);
+                        log?.LogInformation("[Config] 已加载策略层 {Path}", policyPath);
+                    }
+                    else log?.LogWarning("[Config] 策略层读取/解析失败, 忽略: {Path}", policyPath);
+                }
             }
 
             // 层3 用户层: 首启执行旧 userData 迁移 (旧文件 → 新路径, 旧文件改名 .migrated.bak)
@@ -369,7 +384,15 @@ public sealed class ConfigService(
             if (dir is not null) Directory.CreateDirectory(dir);
             var tmp = paths.UserConfigPath + ".tmp";
             var json = _root.ToJsonString(ConfigJsonContext.Default.Options);
-            File.WriteAllText(tmp, json);
+            // P2-D: WriteAllText 不保证落盘；先 flush 到磁盘再 rename，
+            // 否则断电后可能出现"新文件内容被截断"（.bak 只能救回上一版）。
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(fs))
+            {
+                writer.Write(json);
+                writer.Flush();
+                fs.Flush(flushToDisk: true);
+            }
 
             // 借鉴 Flow.Launcher: 覆盖前留一份 .bak，主文件损坏时可回滚。
             // 只在主文件已存在且有效时备份，避免把损坏内容固化成"备份"。

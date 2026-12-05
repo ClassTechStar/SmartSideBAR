@@ -45,6 +45,9 @@ internal static class Program
 
         // Core 层 (100% 可单测)
         services.AddSingleton(ConfigPaths.CreateDefault());
+        // P0-A: 策略层属主校验（普通用户可写的 ProgramData 策略不作为锁定依据）
+        services.AddSingleton<SmartSideBAR.Core.Configuration.IPolicyTrustEvaluator,
+            SmartSideBAR.Windows.Security.PolicyTrustEvaluator>();
         services.AddSingleton<ConfigService>();
         services.AddSingleton<IEventBus, EventBus>();
         services.AddSingleton<PolicyService>();

@@ -189,7 +189,7 @@
                   <TextBlock Classes="hint" Text="{Binding TimeText}"/>
                 </StackPanel>
                 <Button Grid.Column="2" Classes="notificationDismiss" Content="×"
-                        Command="{Binding DismissCommand}"/>
+                        AutomationProperties.Name="关闭通知" Command="{Binding DismissCommand}"/>
               </Grid>
             </Border>
           </DataTemplate>

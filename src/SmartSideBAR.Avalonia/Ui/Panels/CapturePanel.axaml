@@ -35,7 +35,8 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:CaptureAction">
-          <Button Classes="tile" Margin="0,0,5,10" Command="{Binding Command}">
+          <Button Classes="tile" Margin="0,0,5,10" Command="{Binding Command}"
+                  AutomationProperties.Name="{Binding Label}">
             <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
               <Image Width="22" Height="22" Source="{Binding Icon}" HorizontalAlignment="Center"/>
               <TextBlock Classes="tileLabel" Text="{Binding Label}"/>

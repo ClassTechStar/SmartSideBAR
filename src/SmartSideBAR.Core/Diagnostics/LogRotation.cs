@@ -51,6 +51,46 @@ public static class LogRotation
         return removed;
     }
 
+    /// <summary>
+    /// 按数量保留最近 N 份（P2-A: crash-*.json 没有日期语义，按最后写入时间淘汰）。
+    /// 返回实际删除数量。
+    /// </summary>
+    public static int PruneNewest(string dir, string searchPattern, int keepNewest, DateTime now)
+    {
+        _ = now; // 保留参数与 Prune 对称，便于调用方统一传时间
+        if (keepNewest < 0 || !Directory.Exists(dir)) return 0;
+        var removed = 0;
+        try
+        {
+            var files = Directory.EnumerateFiles(dir, searchPattern)
+                .Select(p =>
+                {
+                    try { return (Path: p, Time: File.GetLastWriteTime(p)); }
+                    catch { return (Path: p, Time: DateTime.MinValue); }
+                })
+                .OrderByDescending(x => x.Time)
+                .Skip(keepNewest)
+                .ToList();
+            foreach (var (path, _) in files)
+            {
+                try
+                {
+                    File.Delete(path);
+                    removed++;
+                }
+                catch
+                {
+                    // 被占用则跳过，下次启动再试
+                }
+            }
+        }
+        catch
+        {
+            // 目录不可读时不阻断
+        }
+        return removed;
+    }
+
     /// <summary>当前写入量是否应触发滚动。</summary>
     public static bool ShouldRoll(long currentBytes, long maxBytes)
     {
