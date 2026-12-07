@@ -35,9 +35,12 @@ public sealed class SchedulerService(
             var now = NowMs();
             var changed = false;
 
-            // once 过期 >1h → 清理不触发 (v1.2.0 语义); ≤1h → 保留, 由 tick 补触发一次
+            // once 过期 >1h → 清理不触发 (v1.2.0 语义); ≤1h → 保留, 由 tick 补触发一次。
+            // 带重复规则的一次性提醒不能清: 它应按 Recurrence 顺延到下一次。
             var expired = _reminders
-                .Where(r => r.Kind == ReminderKind.Once && r.SnoozedUntil is null && now - r.At > OnceExpireGraceMs)
+                .Where(r => r.Kind == ReminderKind.Once && r.SnoozedUntil is null
+                    && Recurrence.Parse(r.Recurrence) is null
+                    && now - r.At > OnceExpireGraceMs)
                 .ToList();
             if (expired.Count > 0)
             {
@@ -46,13 +49,25 @@ public sealed class SchedulerService(
                 log?.LogInformation("[Scheduler] 清理 {Count} 条过期 once 提醒", expired.Count);
             }
 
-            // 方案 §6.10: 过期周期提醒启动时不补触发, 直接推进到下一个未来槽位
+            // 方案 §6.10: 过期提醒启动时不补触发, 直接推进到下一个未来槽位
             foreach (var r in _reminders.ToArray()) // 快照遍历: 循环体内会原位替换元素
             {
-                if (r.Kind == ReminderKind.Once || EffectiveAt(r) > now) continue;
+                if (EffectiveAt(r) > now) continue;
+                if (r.Kind == ReminderKind.Once)
+                {
+                    // 重复日程: 顺延到下一次；普通 once 交给 tick 补触发/清理
+                    if (TryAdvanceRecurring(r, now, out var recurring))
+                    {
+                        var idx = _reminders.IndexOf(r);
+                        _reminders[idx] = recurring;
+                        changed = true;
+                        log?.LogInformation("[Scheduler] 重复提醒启动追赶: {Id} → {At}", r.Id, recurring.At);
+                    }
+                    continue;
+                }
                 var advanced = r with { At = NextSlotAfter(r, now), SnoozedUntil = null };
-                var idx = _reminders.IndexOf(r);
-                _reminders[idx] = advanced;
+                var index = _reminders.IndexOf(r);
+                _reminders[index] = advanced;
                 changed = true;
                 log?.LogInformation("[Scheduler] 启动追赶: {Id} 推进到未来槽位(不补触发)", r.Id);
             }
@@ -168,7 +183,16 @@ public sealed class SchedulerService(
                 switch (r.Kind)
                 {
                     case ReminderKind.Once:
-                        toRemove.Add(r.Id); // 触发即移除 (v1.2.0: firedOnceIds + auto-remove)
+                        // 带 Recurrence 的 once 触发后顺延, 而不是移除
+                        if (TryAdvanceRecurring(r, now, out var recurring))
+                        {
+                            Replace(r, recurring);
+                            changed = true;
+                        }
+                        else
+                        {
+                            toRemove.Add(r.Id); // 触发即移除 (v1.2.0: firedOnceIds + auto-remove)
+                        }
                         break;
                     case ReminderKind.Interval:
                         Replace(r, r with { At = NextSlotAfter(r, now) });
@@ -209,6 +233,32 @@ public sealed class SchedulerService(
     }
 
     private static long EffectiveAt(Reminder r) => Math.Max(r.At, r.SnoozedUntil ?? long.MinValue);
+
+    /// <summary>
+    /// 重复规则顺延: 仅处理 once + 可解析 Recurrence。
+    /// AnchorAt 首次写入后保持不变 —— 周/双周的 interval 相位依赖原始锚点。
+    /// </summary>
+    private bool TryAdvanceRecurring(Reminder reminder, long now, out Reminder advanced)
+    {
+        advanced = reminder;
+        if (reminder.Kind != ReminderKind.Once) return false;
+        if (Recurrence.Parse(reminder.Recurrence) is not { } rule) return false;
+
+        var anchorMs = reminder.AnchorAt ?? reminder.At;
+        var anchor = TimeZoneInfo.ConvertTime(
+            DateTimeOffset.FromUnixTimeMilliseconds(anchorMs), TimeZoneInfo.Local);
+        var after = TimeZoneInfo.ConvertTime(
+            DateTimeOffset.FromUnixTimeMilliseconds(now), TimeZoneInfo.Local);
+        if (Recurrence.NextOccurrence(rule, anchor, after) is not { } next) return false;
+
+        advanced = reminder with
+        {
+            At = next.ToUnixTimeMilliseconds(),
+            AnchorAt = anchorMs,
+            SnoozedUntil = null,
+        };
+        return true;
+    }
 
     private static long NextSlotAfter(Reminder r, long now)
     {

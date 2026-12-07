@@ -70,6 +70,39 @@ public class RecurrenceTests
     }
 
     [Fact]
+    public void 解析重复规则编码串()
+    {
+        var daily = Recurrence.Parse("daily|2||420");
+        Assert.NotNull(daily);
+        Assert.Equal(RecurrenceMode.Daily, daily!.Mode);
+        Assert.Equal(2, daily.Interval);
+        Assert.Null(daily.WeekDay);
+        Assert.Equal(420, daily.StartMinute);
+
+        var weekly = Recurrence.Parse("Weekly|1|1|480");
+        Assert.Equal(RecurrenceMode.Weekly, weekly!.Mode);
+        Assert.Equal(1, weekly.WeekDay);
+        Assert.Equal(480, weekly.StartMinute);
+
+        Assert.Null(Recurrence.Parse(null));
+        Assert.Null(Recurrence.Parse("none|1||0"));
+        Assert.Null(Recurrence.Parse("每两周"));
+        Assert.Null(Recurrence.Parse("bogus|1|1|60"));
+    }
+
+    [Fact]
+    public void 下一次命中严格晚于当前时刻()
+    {
+        var anchor = new DateTimeOffset(2026, 10, 5, 7, 0, 0, TimeSpan.Zero); // 周一 07:00
+        var daily = new RecurrenceRule(RecurrenceMode.Daily, 1, StartMinute: 7 * 60);
+        Assert.Equal(anchor.AddDays(1), Recurrence.NextOccurrence(daily, anchor, anchor));
+
+        // 双周相位: 锚点当周命中, 下周跳过, 两周后再命中
+        var biweekly = new RecurrenceRule(RecurrenceMode.BiWeekly, 1, WeekDay: 1, StartMinute: 7 * 60);
+        Assert.Equal(anchor.AddDays(14), Recurrence.NextOccurrence(biweekly, anchor, anchor));
+    }
+
+    [Fact]
     public void 不重复模式不命中()
     {
         var rule = new RecurrenceRule(RecurrenceMode.None);

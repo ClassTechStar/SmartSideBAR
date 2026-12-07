@@ -279,6 +279,11 @@ public sealed record Reminder
     /// 空或解析失败 = 不重复（等同现状的一次性/间隔/整点语义）。
     /// </summary>
     public string? Recurrence { get; init; }
+    /// <summary>
+    /// 重复规则的锚点（epoch ms）。周/双周的 interval 相位以它为准；首次推进时写入，
+    /// 之后保持不变，否则每次顺延都会把相位重置成"下一个周期"。
+    /// </summary>
+    public long? AnchorAt { get; init; }
 }
 
 public sealed record ReminderSoundConfig

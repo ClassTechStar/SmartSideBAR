@@ -34,6 +34,57 @@ public static class Recurrence
 {
     private const long SecondsPerDay = 86_400;
 
+    /// <summary>
+    /// 解析 "mode|interval|weekday|minute" 编码串（空段用默认值）。
+    /// mode 非法或 none 返回 null = 不重复。
+    /// </summary>
+    public static RecurrenceRule? Parse(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var parts = text.Split('|');
+        var mode = parts[0].Trim().ToLowerInvariant() switch
+        {
+            "daily" => RecurrenceMode.Daily,
+            "weekly" => RecurrenceMode.Weekly,
+            "biweekly" => RecurrenceMode.BiWeekly,
+            _ => (RecurrenceMode?)null,
+        };
+        if (mode is null) return null;
+
+        var interval = 1;
+        if (parts.Length > 1 && int.TryParse(parts[1].Trim(), out var value)) interval = value;
+        int? weekday = null;
+        if (parts.Length > 2 && int.TryParse(parts[2].Trim(), out var day) && day is >= 0 and <= 6)
+            weekday = day;
+        int? minute = null;
+        if (parts.Length > 3 && int.TryParse(parts[3].Trim(), out var m) && m is >= 0 and <= 1439)
+            minute = m;
+        return new RecurrenceRule(mode.Value, Math.Clamp(interval, 1, 52), weekday, minute);
+    }
+
+    /// <summary>
+    /// 下一次命中时刻（严格晚于 after）。anchor 用于按周/双周的相位与默认时刻。
+    /// 找不到（规则异常/超过两年）时返回 null。
+    /// </summary>
+    public static DateTimeOffset? NextOccurrence(
+        RecurrenceRule rule, DateTimeOffset anchor, DateTimeOffset after)
+    {
+        if (rule.Mode == RecurrenceMode.None) return null;
+        var minute = rule.StartMinute ?? (anchor.Hour * 60 + anchor.Minute);
+        var day = new DateTimeOffset(after.Date, after.Offset);
+        // 52 周 × 2（双周）≈ 728 天，留出余量覆盖合法上限
+        for (var i = 0; i < 800; i++)
+        {
+            if (Matches(rule, day, anchor))
+            {
+                var candidate = day.AddMinutes(minute);
+                if (candidate > after) return candidate;
+            }
+            day = day.AddDays(1);
+        }
+        return null;
+    }
+
     /// <summary>判断某天是否命中规则。</summary>
     public static bool Matches(RecurrenceRule rule, DateTimeOffset day, DateTimeOffset anchor)
     {

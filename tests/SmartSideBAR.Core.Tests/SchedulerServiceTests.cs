@@ -158,6 +158,45 @@ public sealed class SchedulerServiceTests : IDisposable
     }
 
     [Fact]
+    public void 重复一次提醒触发后顺延而不是移除()
+    {
+        var config = new ConfigService(new ConfigPaths(
+            Path.Combine(_dir, "user", "config.json"), Path.Combine(_dir, "pd", "policy.json"), null, null));
+        config.Load();
+        var bus = new EventBus();
+        var due = new List<ReminderDue>();
+        bus.Subscribe<ReminderDue>(due.Add);
+        var time = new FakeTimeProvider();
+        var svc = new SchedulerService(config, bus, time);
+
+        var localNow = time.GetLocalNow();
+        var slot = new DateTimeOffset(localNow.Date.AddHours(7), localNow.Offset);
+        config.Set("reminders", new List<Reminder>
+        {
+            new()
+            {
+                Id = "recurring", Kind = ReminderKind.Once,
+                At = slot.AddDays(-1).ToUnixTimeMilliseconds(),
+                Note = "早读", Recurrence = "daily|1||420",
+            },
+        });
+        svc.Start();
+
+        // 启动追赶: 过期的一次性重复提醒顺延到下一次, 且保留在列表中
+        var expected = slot > localNow ? slot : slot.AddDays(1);
+        var current = svc.ListReminders().Single();
+        Assert.Equal(expected.ToUnixTimeMilliseconds(), current.At);
+        Assert.NotNull(current.AnchorAt);
+
+        // 到点触发后再次顺延, 而不是被移除
+        time.Advance(expected.ToUniversalTime() - time.GetUtcNow() + TimeSpan.FromSeconds(1));
+        Assert.Contains(due, d => d.Id == "recurring");
+        var next = svc.ListReminders().Single();
+        Assert.True(next.At > expected.ToUnixTimeMilliseconds());
+        svc.Stop();
+    }
+
+    [Fact]
     public void AddReminder_PersistsToConfig()
     {
         var (svc, time, _, _) = Create();

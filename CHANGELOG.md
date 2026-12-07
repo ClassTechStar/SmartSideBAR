@@ -36,6 +36,15 @@
   崩溃窗按钮去掉重复 Click 接线；快捷面板"批注笔迹"统计补上 producer
 - 测试 559 → 566（新增容错配置 3、调度器重载 1、面板回退扩窗 1、设置键属主 1、AppBar 宽度 1）
 
+### 重复提醒与策略信任
+- **`Reminder.Recurrence` 不再是死配置**：新增 `"mode|interval|weekday|minute"` 解析与
+  `NextOccurrence`；带重复规则的一次性提醒触发后按规则顺延（不再被当作普通 once 移除），
+  启动追赶同理；新增 `Reminder.AnchorAt` 保存周/双周相位锚点
+- **策略层 fail-closed + DACL 校验**：除属主（Administrators/SYSTEM）外，还检查 ACL 中
+  普通主体是否拥有写入/删除/改权限/改属主；ACL 读取异常按不可信处理并整层降级
+  （安装器已收紧 ProgramData ACL；手工部署可用 `icacls` 复核）
+- 测试 566 → 577（重复规则解析/下一次命中 2、调度器顺延 1、策略 ACL 判定 8）
+
 ## [1.8.3] - 2026-12-07
 
 ### 体验修复（A/B/C/D 阶段）
