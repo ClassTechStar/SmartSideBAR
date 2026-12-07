@@ -65,6 +65,37 @@ public sealed class FloatBallLayoutTests
     }
 
     [Fact]
+    public void ResolveInitialPosition_LegacyZero_IsNotTrusted()
+    {
+        var area = new RectLike(0, 0, 1920, 1040);
+        // 旧配置把「未设置」落成 (0,0): placed=false 时必须回到右侧默认位，而不是左上角
+        var (x, y) = FloatBallLayout.ResolveInitialPosition(false, (0, 0), area, 56, "right");
+        Assert.True(x > 1920 - 56 - 20, $"应贴右缘, 得到 x={x}");
+        Assert.Equal(area.Y + (int)Math.Round(area.Height * 0.62), y);
+    }
+
+    [Fact]
+    public void ResolveInitialPosition_Placed_UsesSavedOffset()
+    {
+        var area = new RectLike(0, 0, 1920, 1040);
+        var (x, y) = FloatBallLayout.ResolveInitialPosition(true, (300, 200), area, 56, "right");
+        Assert.Equal(300, x);
+        Assert.Equal(200, y);
+    }
+
+    [Fact]
+    public void FloatBallConfig_DefaultIsUnplaced_AndClampPreservesFlag()
+    {
+        var cfg = new FloatBallConfig();
+        Assert.False(cfg.Placed);
+        Assert.Equal(-1, cfg.X);
+        Assert.Equal(-1, cfg.Y);
+        // 旧配置里的 (0,0) 不会被 Clamp 误标成「用户已摆放」
+        Assert.False(FloatBallNormalize.Clamp(new FloatBallConfig { X = 0, Y = 0 }).Placed);
+        Assert.True(FloatBallNormalize.Clamp(new FloatBallConfig { X = 0, Y = 0, Placed = true }).Placed);
+    }
+
+    [Fact]
     public void Clamp_NormalizesFloatBallConfig()
     {
         var cfg = new FloatBallConfig

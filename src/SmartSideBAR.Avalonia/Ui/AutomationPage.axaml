@@ -4,7 +4,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SmartSideBAR.Avalonia.Ui.AutomationPage"
              AutomationProperties.Name="自动化设置">
-  <ScrollViewer Padding="16,14,16,16">
+  <ScrollViewer Padding="16,14,16,16" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="12">
       <TextBlock x:Name="TitleText" Text="自动化" FontSize="17" FontWeight="Bold"
                  Margin="0,0,0,2" Foreground="{DynamicResource BodyFg}" />

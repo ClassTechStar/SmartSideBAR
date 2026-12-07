@@ -84,7 +84,9 @@ public sealed class FloatBallWindow : Window
         _root.Children.Add(_orb);
         Content = _root;
 
-        var pos = FloatBallLayout.ResolveBallPosition((cfg.X, cfg.Y), _workPx, _sizePx, "right");
+        // 旧版本未设置位置时把 (0,0) 写进配置 → 球被钉在左上角。placed 未置位一律走默认位。
+        var pos = FloatBallLayout.ResolveInitialPosition(
+            cfg.Placed, (cfg.X, cfg.Y), _workPx, _sizePx, "right");
         // P0-1: 记录位置是否仍完整落在工作区内（拔屏/改分辨率/休眠唤醒后可能已越界）
         var restored = FloatBallPositionPolicy.Restore(
             pos.X, pos.Y, _sizePx, _sizePx,
@@ -97,6 +99,7 @@ public sealed class FloatBallWindow : Window
             var rel = FloatBallLayout.ToRelativePosition((restored.X, restored.Y), _workPx);
             _ = _config.Set("floatBall.x", rel.X);
             _ = _config.Set("floatBall.y", rel.Y);
+            _ = _config.Set("floatBall.placed", true);
         }
         _restPosition = Position;
 
@@ -135,7 +138,12 @@ public sealed class FloatBallWindow : Window
         }
 
         // P1-3: 置顶但不抢焦点 —— 点击悬浮球时焦点留在教师当前输入处（PPT 放映 / 白板书写）
-        Opened += (_, _) => ApplyNoActivate();
+        Opened += (_, _) =>
+        {
+            ApplyNoActivate();
+            // 部分 Win32 后端会在 Show 时按系统记忆覆盖 Position，Show 后再落一次
+            Position = _restPosition;
+        };
     }
 
     /// <summary>给本窗口加上 WS_EX_NOACTIVATE。失败静默（不影响主流程）。</summary>
@@ -306,6 +314,13 @@ public sealed class FloatBallWindow : Window
 
     internal int SizePxForTest => _sizePx;
 
+    /// <summary>测试钩子：模拟点击球体展开扇形菜单（跳过指针交互）。</summary>
+    internal void ExpandFanForTest() => ExpandFan();
+
+    internal void CollapseFanForTest() => CollapseFan();
+
+    internal int FanButtonCountForTest => _fanButtons.Count;
+
     /// <summary>P0-1: 主屏工作区（越界回中时的落点）。</summary>
     private static WorkAreaRect PrimaryWorkArea()
     {
@@ -385,6 +400,7 @@ public sealed class FloatBallWindow : Window
             var rel = FloatBallLayout.ToRelativePosition((snapped.X, snapped.Y), _workPx);
             _ = _config.Set("floatBall.x", rel.X);
             _ = _config.Set("floatBall.y", rel.Y);
+            _ = _config.Set("floatBall.placed", true);
             return;
         }
         // 双击的第一击: 250ms 内第二击由 DoubleTapped 处理
@@ -490,7 +506,11 @@ public sealed class FloatBallWindow : Window
         _expanded = true;
     }
 
-    /// <summary>扇形菜单逐项入场: 淡入 + 从 0.6 缩放弹出, 每项交错 staggerMs (令牌驱动)。</summary>
+    /// <summary>
+    /// 扇形菜单逐项入场: 淡入, 每项交错 staggerMs (令牌驱动)。
+    /// 注: 不再对 RenderTransform 做缩放动画 —— Avalonia 的 TransformAnimator 不对外开放，
+    /// 直接动画 ScaleTransform 会抛 InvalidCastException 结束整个进程（v1.8.3 崩溃）。
+    /// </summary>
     private void PlayFanIn(Button button, int index)
     {
         var motion = DesignTokens.Current.Motion;
@@ -499,9 +519,6 @@ public sealed class FloatBallWindow : Window
             button.Opacity = 1;
             return;
         }
-        var scale = new ScaleTransform(0.6, 0.6);
-        button.RenderTransform = scale;
-        button.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
         button.Opacity = 0;
         var delay = TimeSpan.FromMilliseconds(motion.StaggerMs * index);
         var appear = new Animation
@@ -517,35 +534,6 @@ public sealed class FloatBallWindow : Window
             },
         };
         _ = appear.RunAsync(button);
-        var grow = new Animation
-        {
-            Delay = delay,
-            Duration = TimeSpan.FromMilliseconds(motion.AnimMs),
-            Easing = new CubicEaseOut(),
-            FillMode = FillMode.Forward,
-            Children =
-            {
-                new KeyFrame
-                {
-                    Cue = new Cue(0),
-                    Setters =
-                    {
-                        new Setter(ScaleTransform.ScaleXProperty, 0.6),
-                        new Setter(ScaleTransform.ScaleYProperty, 0.6),
-                    },
-                },
-                new KeyFrame
-                {
-                    Cue = new Cue(1),
-                    Setters =
-                    {
-                        new Setter(ScaleTransform.ScaleXProperty, 1.0),
-                        new Setter(ScaleTransform.ScaleYProperty, 1.0),
-                    },
-                },
-            },
-        };
-        _ = grow.RunAsync(scale);
     }
 
     /// <summary>收起: 窗口缩回球体尺寸, 位置与 Canvas 偏移都必须复位,

@@ -49,6 +49,14 @@ public static class FloatBallLayout
         return ClampToArea((x, y), (ballDip, ballDip), area);
     }
 
+    /// <summary>
+    /// 初始位置: 只有用户手动摆放过的坐标才参与定位。旧版本把未设置写成 (0,0)，
+    /// 若直接信任会固定落在左上角，故 placed=false 时一律用默认位。
+    /// </summary>
+    public static (int X, int Y) ResolveInitialPosition(
+        bool placed, (int X, int Y) cfg, RectLike area, int ballDip, string side) =>
+        placed ? ResolveBallPosition(cfg, area, ballDip, side) : DefaultBallPosition(area, ballDip, side);
+
     /// <summary>cfg.x/y 为相对 workArea 的偏移; &lt;0 表示未设置 → 默认位置</summary>
     public static (int X, int Y) ResolveBallPosition((int X, int Y) cfg, RectLike area, int ballDip, string side) =>
         cfg.X < 0 || cfg.Y < 0

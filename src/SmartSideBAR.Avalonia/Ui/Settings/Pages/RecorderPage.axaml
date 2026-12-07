@@ -7,7 +7,7 @@
   <UserControl.Styles>
     <StyleInclude Source="avares://SmartSideBAR.Avalonia/Ui/Settings/SettingsStyles.axaml"/>
   </UserControl.Styles>
-  <ScrollViewer Padding="16,14,16,16">
+  <ScrollViewer Padding="16,14,16,16" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="12">
       <TextBlock Classes="pageTitle" Text="录屏"/>
       <Border Classes="card">
@@ -17,7 +17,7 @@
             <TextBlock Classes="rowDesc" VerticalAlignment="Center"
                        Text="个别机型的媒体管道会在转码准备期崩溃, 可在此关闭"/>
             <CheckBox Grid.Column="1" VerticalAlignment="Center"
-                      Content="启用录屏（个别机型媒体管道会崩溃，可关闭）"
+                      Content="启用录屏"
                       IsChecked="{Binding Enabled, Mode=TwoWay}"/>
           </Grid>
           <Grid ColumnDefinitions="*,Auto" MinHeight="36" Margin="0,3">
@@ -33,7 +33,7 @@
           <Grid ColumnDefinitions="*,Auto" MinHeight="36" Margin="0,3">
             <TextBlock Classes="rowDesc" VerticalAlignment="Center" Text="同时录制麦克风声音"/>
             <CheckBox Grid.Column="1" VerticalAlignment="Center" IsEnabled="False"
-                      Content="录制麦克风（暂未支持，敬请期待）"
+                      Content="录制麦克风（暂未支持）"
                       IsChecked="{Binding Mic, Mode=OneWay}"/>
           </Grid>
           <Grid ColumnDefinitions="*,Auto" MinHeight="36" Margin="0,3">

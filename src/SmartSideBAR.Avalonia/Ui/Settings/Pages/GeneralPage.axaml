@@ -7,7 +7,7 @@
   <UserControl.Styles>
     <StyleInclude Source="avares://SmartSideBAR.Avalonia/Ui/Settings/SettingsStyles.axaml"/>
   </UserControl.Styles>
-  <ScrollViewer Padding="16,14,16,16">
+  <ScrollViewer Padding="16,14,16,16" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="12">
       <TextBlock Classes="pageTitle" Text="常规"/>
 

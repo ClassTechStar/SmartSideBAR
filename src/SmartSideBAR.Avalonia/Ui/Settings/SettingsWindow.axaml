@@ -33,7 +33,9 @@
       </ListBox>
     </ScrollViewer>
 
-    <ContentControl x:Name="PageHost" Grid.Row="0" Grid.Column="1"/>
+    <ContentControl x:Name="PageHost" Grid.Row="0" Grid.Column="1"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch"/>
 
     <Border Grid.Row="1" Grid.ColumnSpan="2"
             BorderThickness="0,1,0,0"

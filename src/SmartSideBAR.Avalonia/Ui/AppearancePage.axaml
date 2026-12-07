@@ -6,7 +6,7 @@
              x:Class="SmartSideBAR.Avalonia.Ui.AppearancePage"
              x:DataType="vm:AppearanceSettingsViewModel"
              AutomationProperties.Name="外观设置">
-  <ScrollViewer Padding="16,14,16,16">
+  <ScrollViewer Padding="16,14,16,16" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="12">
       <TextBlock x:Name="TitleText" Text="外观" FontSize="17" FontWeight="Bold"
                  Margin="0,0,0,2" Foreground="{DynamicResource BodyFg}" />
@@ -57,7 +57,7 @@
                        FontSize="11.5" TextWrapping="Wrap" MaxWidth="320" VerticalAlignment="Center"
                        Foreground="{DynamicResource MutedFg}" />
             <CheckBox x:Name="GlassCheck" Grid.Column="1" VerticalAlignment="Center"
-                      Content="液态玻璃质感（关闭 = 经典纯白快速面，低配设备推荐）"
+                      Content="液态玻璃质感"
                       IsChecked="{Binding LiquidGlass, Mode=TwoWay}" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto" MinHeight="36" Margin="0,3">
@@ -65,7 +65,7 @@
                        FontSize="11.5" TextWrapping="Wrap" MaxWidth="320" VerticalAlignment="Center"
                        Foreground="{DynamicResource MutedFg}" />
             <CheckBox x:Name="ReduceMotionCheck" Grid.Column="1" VerticalAlignment="Center"
-                      Content="减弱动效（跳过面板滑入等过渡动画）"
+                      Content="减弱动效"
                       IsChecked="{Binding ReduceMotion, Mode=TwoWay}" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto" MinHeight="36" Margin="0,3">

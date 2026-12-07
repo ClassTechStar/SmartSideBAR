@@ -3,6 +3,19 @@
 本项目版本号写在 `Directory.Build.props` 的 `<Version>`。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循语义化版本。
 
+## [Unreleased]
+
+### 缺陷修复
+- **悬浮球固定左上角**：旧配置把「未设置位置」写成 `(0,0)`，恢复时被当成合法偏移。
+  新增 `floatBall.placed` 标记，只有用户拖动过才信任 `x/y`；未摆放一律回默认位（右侧 62% 高度），
+  拖动/吸附/越界回写时置位。`Opened` 后重新落一次位置，规避平台在 `Show` 时覆盖 `Position`
+- **悬浮球扇形展开导致进程退出**：入场动画对 `ScaleTransform` 直接做属性动画，
+  Avalonia 内部 `TransformAnimator` 抛 `InvalidCastException`（AppDomain fatal）。
+  移除缩放动画，保留交错淡入
+- **设置页右侧内容被裁切**：页面 `ScrollViewer` 禁用横向滚动、`PageHost` 内容横向拉伸，
+  并缩短外观/录屏页过长的 `CheckBox` 文案（说明保留在左侧描述）；最小窗口宽度 640 下不再溢出
+- 新增测试 7 项（Core 3 / Avalonia 4）：初始定位、旧零坐标迁移、扇形展开冒烟、设置页宽度约束
+
 ## [1.8.3] - 2026-12-07
 
 ### 体验修复（A/B/C/D 阶段）

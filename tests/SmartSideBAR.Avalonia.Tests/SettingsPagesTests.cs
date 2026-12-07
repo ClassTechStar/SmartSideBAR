@@ -125,6 +125,38 @@ public sealed class SettingsPagesTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void 设置页在最小窗口宽度下不横向溢出()
+    {
+        var window = new SettingsWindow(
+            _config, new FakeShell(),
+            new HotkeyService(new FakeHook(), new EventBus()),
+            new FakeDiagnostics());
+        window.Width = 640;   // 窗口 MinWidth: 此前外观/录屏页的长文案会顶出右缘
+        window.Height = 560;
+        window.Show();
+        Pump();
+        global::Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Pump();
+
+        var host = window.FindControl<ContentControl>("PageHost");
+        Assert.NotNull(host);
+        for (var i = 0; i < window.Vm.Titles.Count; i++)
+        {
+            window.Vm.SelectedIndex = i;
+            Pump();
+            global::Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Pump();
+            var page = Assert.IsAssignableFrom<Control>(host!.Content);
+            Assert.True(page.Bounds.Width <= host.Bounds.Width + 0.5,
+                $"第 {i} 页 Bounds {page.Bounds.Width} 超出宿主 {host.Bounds.Width}");
+            Assert.True(page.DesiredSize.Width <= host.Bounds.Width + 0.5,
+                $"第 {i} 页 Desired {page.DesiredSize.Width} 超出宿主 {host.Bounds.Width}");
+        }
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void 设置窗全部分页可打开()
     {
         var window = new SettingsWindow(
