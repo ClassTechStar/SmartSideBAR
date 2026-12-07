@@ -8,7 +8,7 @@
 
 #define AppName "SmartSideBAR"
 #ifndef AppVersion
-  #define AppVersion "1.8.1"
+  #define AppVersion "1.8.3"
 #endif
 ; 架构注入 (P1-6): CI 对 arm64 构建传 /DAppArch=arm64 /DArchAllowed=arm64 /DAppSrcDir=..\artifacts\app-arm64
 ; 默认 x64, 产物名带架构记号 (SmartSideBAR-vX.Y.Z-x64-Setup.exe), winget/应用内更新按记号选包
@@ -59,7 +59,7 @@ VersionInfoProductVersion={#AppVersion}.0
 VersionInfoProductName={#AppName}
 
 [Messages]
-WelcomeLabel2=这将安装 [name/ver] 到你的电脑。%n%n1.8.1：设置窗与侧栏面板全面 MVVM 化、主题资源化、插件动作契约、策略层属主校验、拖拽/墨迹/打印机轮询等性能修复。%n%n建议先卸载旧版本再继续。
+WelcomeLabel2=这将安装 [name/ver] 到你的电脑。%n%n1.8.3：点击即时反馈（配置后台落盘）、面板切换过渡与缓存、悬浮球跨屏 DPI 自适应、USB 插入快路径、高光零分配。%n%n建议先卸载旧版本再继续。
 
 [Files]
 Source: "{#AppSrcDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion

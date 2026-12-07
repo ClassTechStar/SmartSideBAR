@@ -25,8 +25,9 @@ public sealed class FloatBallWindow : Window
     private readonly Action<string> _dispatch;
     private readonly Action _toggleSidebar;
     private readonly int _sizeDip;
-    private readonly int _sizePx;
-    private readonly double _scale;
+    // B1: 跨屏 DPI 会变，_scale/_sizePx 不能构造时定死
+    private int _sizePx;
+    private double _scale;
     private readonly int _snapThreshold;
 
     private readonly Border _orb;
@@ -231,6 +232,7 @@ public sealed class FloatBallWindow : Window
 
     private void OnPress(object? s, PointerPressedEventArgs e)
     {
+        RefreshScaleIfNeeded();
         var p = e.GetCurrentPoint(this);
         if (!p.Properties.IsLeftButtonPressed) return;
         Wake();
@@ -254,6 +256,7 @@ public sealed class FloatBallWindow : Window
             return;
         }
         if (!_dragging) return;
+        RefreshScaleIfNeeded();
         var p = e.GetCurrentPoint(this).Position;
         // B22: 不能用「相对窗口的指针位移」累加位置, 窗口本身又跟着指针移动,
         // 否则算出的只是相对按下点的差, 窗口会被反复拉回, 拖动只能走一小段。
@@ -278,6 +281,30 @@ public sealed class FloatBallWindow : Window
             Position = new PixelPoint(target.X - _grabOffsetPx.X, target.Y - _grabOffsetPx.Y);
         }
     }
+
+    /// <summary>B1: 拖拽/按下时同步当前屏 DPI（Avalonia 的 RenderScaling 随窗口所在屏变化）。</summary>
+    private void RefreshScaleIfNeeded()
+    {
+        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? _scale;
+        if (scaling > 0 && Math.Abs(scaling - _scale) > 0.001) ApplyScale(scaling);
+    }
+
+    /// <summary>B1: 按新 DPI 更新像素尺寸与位移换算；展开态不缩放球体本身。</summary>
+    internal void ApplyScale(double scaling)
+    {
+        if (scaling <= 0) return;
+        _scale = scaling;
+        _sizePx = (int)Math.Round(_sizeDip * _scale);
+        if (!_expanded)
+        {
+            Width = _sizeDip;
+            Height = _sizeDip;
+        }
+    }
+
+    internal double ScaleForTest => _scale;
+
+    internal int SizePxForTest => _sizePx;
 
     /// <summary>P0-1: 主屏工作区（越界回中时的落点）。</summary>
     private static WorkAreaRect PrimaryWorkArea()

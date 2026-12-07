@@ -10,6 +10,20 @@ public sealed class UsbDeviceWatcherTests
         new($"{letter}:\\", label, 32.0, true);
 
     [Fact]
+    public void DriveLettersFromMask_MapsBitsToLetters()
+    {
+        // bit4=E:, bit5=F:
+        var drives = UsbDeviceWatcher.DriveLettersFromMask((1u << 4) | (1u << 5));
+        Assert.Equal(["E:\\", "F:\\"], drives);
+    }
+
+    [Fact]
+    public void DriveLettersFromMask_EmptyMaskYieldsNothing()
+    {
+        Assert.Empty(UsbDeviceWatcher.DriveLettersFromMask(0));
+    }
+
+    [Fact]
     public void DiffDrives_ArrivalAndRemoval()
     {
         var before = new Dictionary<string, UsbDriveInfo> { ["E:\\"] = D("E"), ["F:\\"] = D("F") };

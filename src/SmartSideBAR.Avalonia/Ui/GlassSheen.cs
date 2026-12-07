@@ -16,6 +16,7 @@ internal sealed class GlassSheen
     private readonly Canvas _layer;
     private readonly Rectangle _spot;
     private readonly Border[] _rims;
+    private readonly TranslateTransform _spotTransform = new();
     private readonly double _aberration;
     private readonly double _specular;
 
@@ -25,7 +26,7 @@ internal sealed class GlassSheen
         _aberration = Math.Clamp(aberration, 0, 8);
         _specular = Math.Clamp(specular, 0, 1);
 
-        _spot = new Rectangle { IsHitTestVisible = false };
+        _spot = new Rectangle { IsHitTestVisible = false, RenderTransform = _spotTransform };
         _rims =
         [
             Rim(Color.FromArgb(0x12, 0xFF, 0x6E, 0x6E), cornerRadius),
@@ -110,15 +111,13 @@ internal sealed class GlassSheen
 
         // 光斑固定在中心绘制, 用平移把它带走; 直接改 RadialGradientBrush.Center
         // 不会让已渲染的笔刷失效（实测画面完全不动），必须改几何变换。
-        _spot.RenderTransform = new TranslateTransform(nx * w * 0.26, ny * h * 0.30);
+        // C2: 复用同一个 Transform / 直接写 Thickness 值，指针移动期间零堆分配
+        _spotTransform.X = nx * w * 0.26;
+        _spotTransform.Y = ny * h * 0.30;
 
         var shift = _aberration * 0.6;
-        var offsets = new[]
-        {
-            new Thickness(-nx * shift, -ny * shift, nx * shift, ny * shift),
-            new Thickness(0),
-            new Thickness(nx * shift, ny * shift, -nx * shift, -ny * shift),
-        };
-        for (var i = 0; i < _rims.Length; i++) _rims[i].Margin = offsets[i];
+        _rims[0].Margin = new Thickness(-nx * shift, -ny * shift, nx * shift, ny * shift);
+        _rims[1].Margin = default;
+        _rims[2].Margin = new Thickness(nx * shift, ny * shift, -nx * shift, -ny * shift);
     }
 }

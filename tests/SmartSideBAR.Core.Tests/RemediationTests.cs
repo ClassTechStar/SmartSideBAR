@@ -147,6 +147,63 @@ public sealed class PolicyTrustTests : IDisposable
     }
 }
 
+public sealed class ConfigAsyncPersistTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ssb-async-" + Guid.NewGuid().ToString("N")[..8]);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch { }
+    }
+
+    private ConfigService Make(bool async)
+    {
+        var paths = new ConfigPaths(
+            UserConfigPath: Path.Combine(_dir, "user", "config.json"),
+            ProgramDataConfigPath: Path.Combine(_dir, "pd", "policy.json"),
+            LegacyUserConfigPath: null,
+            LegacyProgramDataConfigPath: null);
+        return new ConfigService(paths, asyncPersist: async, asyncPersistDelayMs: 5000);
+    }
+
+    private string FilePath => Path.Combine(_dir, "user", "config.json");
+
+    [Fact]
+    public void 异步模式先广播后落盘_Flush后写入()
+    {
+        using var svc = Make(async: true);
+        svc.Load();
+        var before = File.ReadAllText(FilePath);
+
+        Assert.True(svc.Set("capture.format", "JPG"));
+        // 防抖窗口内不写盘（5000ms 足够测试读完文件）
+        Assert.Equal(before, File.ReadAllText(FilePath));
+
+        svc.FlushPending();
+        Assert.Contains("JPG", File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public void 同步模式仍然立即落盘()
+    {
+        using var svc = Make(async: false);
+        svc.Load();
+        Assert.True(svc.Set("capture.format", "JPG"));
+        Assert.Contains("JPG", File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public void 连续写入合并为最终状态()
+    {
+        using var svc = Make(async: true);
+        svc.Load();
+        Assert.True(svc.Set("capture.format", "JPG"));
+        Assert.True(svc.Set("capture.format", "PNG"));
+        svc.FlushPending();
+        Assert.Contains("PNG", File.ReadAllText(FilePath));
+    }
+}
+
 public sealed class CrashRetentionTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "ssb-crash-" + Guid.NewGuid().ToString("N")[..8]);

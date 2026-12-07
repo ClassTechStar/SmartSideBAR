@@ -48,8 +48,14 @@ internal static class Program
         // P0-A: 策略层属主校验（普通用户可写的 ProgramData 策略不作为锁定依据）
         services.AddSingleton<SmartSideBAR.Core.Configuration.IPolicyTrustEvaluator,
             SmartSideBAR.Windows.Security.PolicyTrustEvaluator>();
-        services.AddSingleton<ConfigService>();
         services.AddSingleton<IEventBus, EventBus>();
+        // A1: 交互路径异步落盘（内存先生效 + 100ms 防抖合并），退出时由 DI 释放触发 FlushPending
+        services.AddSingleton<ConfigService>(sp => new ConfigService(
+            sp.GetRequiredService<ConfigPaths>(),
+            sp.GetRequiredService<IEventBus>(),
+            sp.GetService<ILogger<ConfigService>>(),
+            sp.GetRequiredService<SmartSideBAR.Core.Configuration.IPolicyTrustEvaluator>(),
+            asyncPersist: true));
         services.AddSingleton<PolicyService>();
         services.AddSingleton<LinksService>();
         services.AddSingleton(TimeProvider.System);

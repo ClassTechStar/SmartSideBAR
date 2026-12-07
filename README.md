@@ -73,7 +73,7 @@
 
 ```powershell
 # 1. 计算本地安装包哈希
-certutil -hashfile .\SmartSideBAR-v1.8.1-x64-Setup.exe SHA256
+certutil -hashfile .\SmartSideBAR-v1.8.3-x64-Setup.exe SHA256
 # 2. 与 Release 里的 SHA256SUMS.txt 对应行比对（大小写不敏感）
 # 3. 不一致就不要运行，重新从 GitHub 官方 Release 下载
 ```
@@ -104,7 +104,7 @@ dotnet publish src/SmartSideBAR.Avalonia -c Release -r win-x64 \
 
 # 打安装包（要装 Inno Setup；版本号只看 Directory.Build.props <Version>，
 # 发版时 CI 用 /DAppVersion=x.y.z 注入，本地手工编译可省略该参数走脚本内兜底值）
-iscc /DAppVersion=1.8.1 installer/SmartSideBAR.iss
+iscc /DAppVersion=1.8.3 installer/SmartSideBAR.iss
 ```
 
 平时开发直接跑就行：
@@ -176,13 +176,13 @@ dotnet run --project src/SmartSideBAR.Avalonia
 | 运行时 | .NET 10，自包含单文件约 15MB | 开了 ReadyToRun 和裁剪 |
 | 核心逻辑 | `SmartSideBAR.Core` | 配置、调度、墨迹识别这些，不依赖 UI，能单测 |
 | 平台层 | `SmartSideBAR.Windows` | AppBar、热键、录屏、USB 监控，走 P/Invoke + WinRT |
-| 测试 | xUnit | 545 个用例：Core 387 + Windows 20 + Avalonia 138（含 headless 冒烟 7 链路、像素基线 3 态、DI 图守卫、字体门禁） |
+| 测试 | xUnit | 552 个用例：Core 390 + Windows 22 + Avalonia 140（含 headless 冒烟 7 链路、像素基线 3 态、DI 图守卫、字体门禁） |
 
 ## 开发命令
 
 ```bash
 dotnet build SmartSideBAR.slnx -c Debug     # 构建
-dotnet test SmartSideBAR.slnx               # 全部测试（545 个）
+dotnet test SmartSideBAR.slnx               # 全部测试（552 个）
 dotnet run --project src/SmartSideBAR.Avalonia   # 跑起来
 dotnet format SmartSideBAR.slnx --verify-no-changes  # 格式检查，CI 会卡这个
 dotnet publish src/SmartSideBAR.Avalonia -c Release -r win-x64 ...  # 发布

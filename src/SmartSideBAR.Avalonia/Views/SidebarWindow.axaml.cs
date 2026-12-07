@@ -24,6 +24,9 @@ public partial class SidebarWindow : Window
     private Palette _palette;
     private readonly DispatcherTimer _collapseTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private SidebarPanel? _panel;
+    // A2: 面板实例缓存（同 kind 再点不重建控件树）+ 交叉过渡版本号
+    private readonly Dictionary<PanelKind, SidebarPanel> _panelCache = new();
+    private int _panelFadeVersion;
     private GlassSheen? _railSheen;
     private GlassSheen? _panelSheen;
 
@@ -316,8 +319,8 @@ public partial class SidebarWindow : Window
 
         _railSheen?.Apply(p);
         _panelSheen?.Apply(p);
-        // M4 主题隔离: 面板就地更新资源字典 + VM 调色板快照, 不再重建可视树
-        if (DataContext is SidebarViewModel { PanelOpen: true }) _panel?.ApplyPalette(p);
+        // M4 主题隔离: 所有缓存面板就地更新资源字典 + VM 调色板快照, 不重建可视树
+        foreach (var cached in _panelCache.Values) cached.ApplyPalette(p);
     }
 
     private void OnSheenPointerMoved(object? sender, PointerEventArgs e)
@@ -365,24 +368,89 @@ public partial class SidebarWindow : Window
 
     private void ShowPanel(PanelKind kind)
     {
-        // P2-1: 面板改由注册表 + 工厂创建（见 PanelCatalog），新增面板不再改这里
-        _panel = PanelCatalog.Create(
-            kind,
-            new PanelContext(_services, _palette, link => Vm.OpenLink(link)));
-        if (_panel is null)
+        // A2: 先查缓存，避免每次切换都重建控件树
+        if (!_panelCache.TryGetValue(kind, out var panel))
         {
-            // 策略禁用的面板: 不展示空壳, 直接收起 (rail 高亮已清, 面板关闭)
-            Vm.ClosePanel();
-            return;
+            panel = PanelCatalog.Create(
+                kind,
+                new PanelContext(_services, _palette, link => Vm.OpenLink(link)));
+            if (panel is null)
+            {
+                // 策略禁用的面板: 不展示空壳, 直接收起 (rail 高亮已清, 面板关闭)
+                Vm.ClosePanel();
+                return;
+            }
+            _panelCache[kind] = panel;
         }
-        PanelBody.Content = _panel;
+
+        var previous = _panel;
+        _panel = panel;
         PanelScroll.Offset = default;
-        _panel?.Refresh();
+        CrossFadePanel(previous, panel);
+        panel.Refresh();
 
         // P2-3：崩溃上下文记录"崩在哪个面板"
         CrashLog.LastContext = CrashLog.LastContext is { } ctx
             ? ctx with { ActivePanel = kind.ToString() }
             : new CrashContext("unknown", 1.0, kind.ToString(), SafeMode.OsBuildString());
+    }
+
+    /// <summary>
+    /// A2: 面板 A→B 交叉过渡（75ms 淡出 → 换内容 → 75ms 淡入）。
+    /// ReduceMotion/安全模式直接切换；快速连点时用版本号丢弃过期动画。
+    /// </summary>
+    private async void CrossFadePanel(SidebarPanel? previous, SidebarPanel next)
+    {
+        var version = ++_panelFadeVersion;
+        if (previous is null || ReferenceEquals(previous, next) ||
+            _services.Config.Current.Appearance.ReduceMotion || SafeMode.FromEnvironment())
+        {
+            PanelBody.Content = next;
+            PanelBody.Opacity = 1;
+            return;
+        }
+
+        try
+        {
+            var outAnim = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(75),
+                Easing = new CubicEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 1d) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 0d) } },
+                },
+            };
+            await outAnim.RunAsync(PanelBody);
+            if (version != _panelFadeVersion) return;
+
+            PanelBody.Content = next;
+            PanelBody.Opacity = 0;
+            var inAnim = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(75),
+                Easing = new CubicEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0d) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 1d) } },
+                },
+            };
+            await inAnim.RunAsync(PanelBody);
+            if (version == _panelFadeVersion) PanelBody.Opacity = 1;
+        }
+        catch
+        {
+            // 动画被打断时保证内容可见
+            if (version == _panelFadeVersion)
+            {
+                PanelBody.Content = next;
+                PanelBody.Opacity = 1;
+            }
+        }
     }
 
     /// <summary>

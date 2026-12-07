@@ -47,11 +47,22 @@ public sealed class ConfigService(
     ConfigPaths paths,
     IEventBus? bus = null,
     ILogger<ConfigService>? log = null,
-    IPolicyTrustEvaluator? policyTrust = null)
+    IPolicyTrustEvaluator? policyTrust = null,
+    bool asyncPersist = false,
+    int asyncPersistDelayMs = 100) : IDisposable
 {
     private readonly object _gate = new();
     private JsonNode _root = new JsonObject();
     private SidekickConfig _current = new();
+
+    // A1: 交互路径异步落盘。默认关闭（测试与命令行保持同步语义），
+    // 应用启动时开启：内存生效 → 立即广播 → 后台防抖合并写盘。
+    private readonly bool _asyncPersist = asyncPersist;
+    private readonly int _asyncPersistDelayMs = Math.Max(0, asyncPersistDelayMs);
+    private readonly object _persistGate = new();
+    private readonly object _writeGate = new(); // 串行化所有落盘（同步路径与后台消费者）
+    private JsonNode? _pendingRoot;
+    private Timer? _persistTimer;
 
     /// <summary>P0-A: 最近一次加载的策略层是否可信（false = 已按不受信策略降级）。</summary>
     public bool LastPolicyUntrusted { get; private set; }
@@ -168,6 +179,15 @@ public sealed class ConfigService(
             ApplyValueNoLock(dotPath, value);
 
             RefreshTypedNoLock();
+            if (_asyncPersist)
+            {
+                // 先让 UI 看到变化，再交给后台写盘（防抖合并）
+                QueuePersistNoLock();
+                bus?.Publish(new ConfigChanged(_current));
+                Subscriptions.Notify(dotPath);
+                return true;
+            }
+
             var ok = SaveUserConfigNoLock();
             if (ok)
             {
@@ -200,6 +220,14 @@ public sealed class ConfigService(
             if (changed.Count == 0) return 0;
 
             RefreshTypedNoLock();
+            if (_asyncPersist)
+            {
+                QueuePersistNoLock();
+                bus?.Publish(new ConfigChanged(_current));
+                foreach (var path in changed) Subscriptions.Notify(path);
+                return changed.Count;
+            }
+
             if (!SaveUserConfigNoLock()) return 0;
             bus?.Publish(new ConfigChanged(_current));
             foreach (var path in changed) Subscriptions.Notify(path);
@@ -376,14 +404,22 @@ public sealed class ConfigService(
         return true;
     }
 
-    private bool SaveUserConfigNoLock()
+    private bool SaveUserConfigNoLock() => SaveRootNoLock(_root);
+
+    /// <summary>A1: 写入指定快照（后台线程与同步路径共用；快照与 _root 解耦避免并发改树）。</summary>
+    private bool SaveRootNoLock(JsonNode root)
+    {
+        lock (_writeGate) return SaveRootCore(root);
+    }
+
+    private bool SaveRootCore(JsonNode root)
     {
         try
         {
             var dir = Path.GetDirectoryName(paths.UserConfigPath);
             if (dir is not null) Directory.CreateDirectory(dir);
             var tmp = paths.UserConfigPath + ".tmp";
-            var json = _root.ToJsonString(ConfigJsonContext.Default.Options);
+            var json = root.ToJsonString(ConfigJsonContext.Default.Options);
             // P2-D: WriteAllText 不保证落盘；先 flush 到磁盘再 rename，
             // 否则断电后可能出现"新文件内容被截断"（.bak 只能救回上一版）。
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -411,6 +447,61 @@ public sealed class ConfigService(
         {
             log?.LogError(ex, "[Config] 落盘失败: {Path}", paths.UserConfigPath);
             return false;
+        }
+    }
+
+    // ---- A1: 异步落盘队列（单消费者 + 防抖合并）----
+
+    private void QueuePersistNoLock()
+    {
+        var snapshot = _root.DeepClone();
+        lock (_persistGate)
+        {
+            _pendingRoot = snapshot;
+            _persistTimer ??= new Timer(_ => PersistTick(), null, Timeout.Infinite, Timeout.Infinite);
+            _persistTimer.Change(_asyncPersistDelayMs, Timeout.Infinite);
+        }
+    }
+
+    private void PersistTick()
+    {
+        JsonNode? snapshot;
+        lock (_persistGate)
+        {
+            snapshot = _pendingRoot;
+            _pendingRoot = null;
+        }
+        if (snapshot is null) return;
+
+        SaveRootNoLock(snapshot);
+
+        // 写盘期间又有新改动 → 继续排队，保证最后状态一定落盘
+        lock (_persistGate)
+        {
+            if (_pendingRoot is not null) _persistTimer?.Change(_asyncPersistDelayMs, Timeout.Infinite);
+        }
+    }
+
+    /// <summary>进程退出/测试用：立即把待写快照落盘。</summary>
+    public void FlushPending()
+    {
+        JsonNode? snapshot;
+        lock (_persistGate)
+        {
+            _persistTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            snapshot = _pendingRoot;
+            _pendingRoot = null;
+        }
+        if (snapshot is not null) SaveRootNoLock(snapshot);
+    }
+
+    public void Dispose()
+    {
+        FlushPending();
+        lock (_persistGate)
+        {
+            _persistTimer?.Dispose();
+            _persistTimer = null;
         }
     }
 

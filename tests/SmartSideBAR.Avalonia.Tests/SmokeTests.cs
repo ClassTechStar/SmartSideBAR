@@ -372,6 +372,32 @@ public sealed class SmokeTests : IDisposable
         win.Close();
     }
 
+    // ---- A2: 面板实例缓存（切换回来不再重建控件树）----
+
+    [AvaloniaFact]
+    public void Panel_switch_reuses_cached_instance()
+    {
+        _ = _config.Set("appearance.reduceMotion", true);
+        var win = BuildWindow();
+        win.Width = 452;
+        win.Show();
+        Pump();
+        var vm = (SidebarViewModel)win.DataContext!;
+
+        vm.OpenPanel(PanelKind.Settings);
+        Pump();
+        var first = win.GetVisualDescendants().OfType<Ui.Panels.SidebarPanel>().Single();
+
+        vm.OpenPanel(PanelKind.Usb);
+        Pump();
+        vm.OpenPanel(PanelKind.Settings);
+        Pump();
+
+        var again = win.GetVisualDescendants().OfType<Ui.Panels.SidebarPanel>().Single();
+        Assert.Same(first, again);
+        win.Close();
+    }
+
     // ---- M4: 面板级主题隔离 (主题切换原地更新, 不重建面板) ----
 
     [AvaloniaFact]

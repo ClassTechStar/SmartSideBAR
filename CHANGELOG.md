@@ -3,6 +3,19 @@
 本项目版本号写在 `Directory.Build.props` 的 `<Version>`。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循语义化版本。
 
+## [1.8.3] - 2026-12-07
+
+### 体验修复（A/B/C/D 阶段）
+- **A1 配置异步落盘**：内存先生效并立即广播，100ms 防抖合并写盘；应用启动开启、退出 `FlushPending()`；
+  同步语义（默认关闭）保留给测试与命令行
+- **A2 面板缓存 + 交叉过渡**：同面板再点不再重建控件树；A→B 75ms 淡出 + 75ms 淡入；
+  `ReduceMotion`/安全模式直接切换
+- **B1 悬浮球跨屏 DPI**：按下/拖拽时读取当前屏 `RenderScaling`，同步尺寸与位移换算
+- **C2 高光零分配**：`GlassSheen.Track` 复用 `TranslateTransform`，去掉每帧数组分配
+- **D1 USB 快路径**：`WM_DEVICECHANGE` 直接解 `dbcv_unitmask` 立即发布，WMI 仅做 enrichment
+- 新增 7 项测试（异步落盘 3 / 盘符掩码 2 / DPI 1 / 面板缓存 1），全量 545 → 552
+- 文档：`docs/plans/v1.8.1-ux-feasibility.md`（三级评估）、`v1.8.1-ux-report.md`（量化与维护）
+
 ## [1.8.1] - 2026-12-06
 
 > 本次发布包含 M0–M5 MVVM 重构、E1/E2 动作契约，以及 v1.8.0 修补方案的落地。

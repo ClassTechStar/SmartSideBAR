@@ -4,11 +4,12 @@
 //   2. WM_DEVICECHANGE 广播 (所有顶层窗口) → 差异扫描
 //   3. WMI CIM 综合扫描 (USB 物理磁盘 → 分区 → 逻辑磁盘, 覆盖 USB 3.0 SATA 桥接)
 // 声音提醒: 双音 SystemSounds.Asterisk (v1.1 playUsbSound)
+using System.Management;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using SmartSideBAR.Core.Configuration;
 using SmartSideBAR.Core.Messaging;
 using SmartSideBAR.Windows.Native;
-using System.Management;
 
 namespace SmartSideBAR.Windows.Devices;
 
@@ -34,6 +35,18 @@ public sealed class UsbDeviceWatcher(
     private const uint DBT_DEVICEARRIVAL = 0x8000;
     private const uint DBT_DEVICEREMOVECOMPLETE = 0x8004;
     private const uint DBT_DEVNODES_CHANGED = 0x0007;
+    private const uint DBT_DEVTYP_VOLUME = 0x00000002;
+
+    /// <summary>DEV_BROADCAST_VOLUME 头（D1: 从 lParam 直接解盘符，零 WMI）。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DevBroadcastVolume
+    {
+        public uint Size;
+        public uint DeviceType;
+        public uint Reserved;
+        public uint UnitMask;
+        public ushort Flags;
+    }
 
     private readonly object _gate = new();
     private nint _hwnd;
@@ -116,8 +129,26 @@ public sealed class UsbDeviceWatcher(
     {
         if (msg != WM_DEVICECHANGE) return 0;
         handled = true;
+
+        // D1 快路径: 卷到达/移除直接读 dbcv_unitmask，<100ms 发事件；
+        // WMI 仍保留在 900ms 后的补扫里做 label/容量 enrichment。
+        var eventType = (uint)wParam;
+        if (eventType is DBT_DEVICEARRIVAL or DBT_DEVICEREMOVECOMPLETE &&
+            TryHandleVolumeChange(eventType, lParam))
+        {
+            ScheduleRescan();
+            return 0;
+        }
+
         // 到达/移除/设备节点变化 三类都要重扫; 卷挂载后文件系统可能未就绪, 延迟再扫一次
         RescanWithDiff();
+        ScheduleRescan();
+        return 0;
+    }
+
+    /// <summary>卷挂载后文件系统可能未就绪：延迟一次补扫（同时做 WMI enrichment）。</summary>
+    private void ScheduleRescan()
+    {
         _ = Task.Run(async () =>
         {
             try
@@ -127,7 +158,101 @@ public sealed class UsbDeviceWatcher(
             }
             catch { /* 尽力而为 */ }
         });
-        return 0;
+    }
+
+    /// <summary>
+    /// D1: 从 WM_DEVICECHANGE 的 lParam 直接解析盘符并立即广播。
+    /// 返回 true 表示已走快路径（无需再等 WMI 差异扫描）。
+    /// </summary>
+    private bool TryHandleVolumeChange(uint eventType, nint lParam)
+    {
+        if (!config.Current.Usb.Enabled) return false;
+        if (!TryReadVolumeMask(lParam, out var mask)) return false;
+        var drives = DriveLettersFromMask(mask);
+        if (drives.Count == 0) return false;
+
+        if (eventType == DBT_DEVICEARRIVAL)
+        {
+            var arrived = new List<UsbDriveInfo>();
+            lock (_gate)
+            {
+                foreach (var drive in drives)
+                {
+                    if (_lastDrives.ContainsKey(drive)) continue;
+                    var info = InfoFor(drive);
+                    _lastDrives[drive] = info;
+                    arrived.Add(info);
+                }
+            }
+            foreach (var info in arrived)
+            {
+                bus.Publish(new UsbArrived(info));
+                PlayUsbSound();
+                log?.LogInformation("[USB] 接入(快路径) {Drive} ({Label}, {Gb}GB)", info.Drive, info.Label, info.SizeGb);
+            }
+            return true;
+        }
+
+        var removed = new List<UsbDriveInfo>();
+        lock (_gate)
+        {
+            foreach (var drive in drives)
+            {
+                if (_lastDrives.Remove(drive, out var info)) removed.Add(info);
+            }
+        }
+        foreach (var info in removed)
+        {
+            bus.Publish(new UsbRemoved(info));
+            log?.LogInformation("[USB] 移除(快路径) {Drive}", info.Drive);
+        }
+        return true;
+    }
+
+    private static bool TryReadVolumeMask(nint lParam, out uint mask)
+    {
+        mask = 0;
+        if (lParam == 0) return false;
+        try
+        {
+            var vol = Marshal.PtrToStructure<DevBroadcastVolume>(lParam);
+            if (vol.Size < 12 || vol.DeviceType != DBT_DEVTYP_VOLUME) return false;
+            mask = vol.UnitMask;
+            return mask != 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>单元位掩码 → 盘符列表（"E:\\" 形式）。</summary>
+    internal static IReadOnlyList<string> DriveLettersFromMask(uint mask)
+    {
+        var list = new List<string>();
+        for (var i = 0; i < 26; i++)
+        {
+            if ((mask & (1u << i)) == 0) continue;
+            list.Add($"{(char)('A' + i)}:\\");
+        }
+        return list;
+    }
+
+    /// <summary>快路径只读 DriveInfo（廉价），不做 WMI。</summary>
+    private static UsbDriveInfo InfoFor(string drive)
+    {
+        try
+        {
+            var d = new DriveInfo(drive);
+            if (!d.IsReady) return new UsbDriveInfo(drive, null, 0, true);
+            var gb = Math.Round(d.TotalSize / 1073741824.0, 1);
+            var label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? null : d.VolumeLabel;
+            return new UsbDriveInfo(drive, label, gb, d.DriveType == DriveType.Removable);
+        }
+        catch
+        {
+            return new UsbDriveInfo(drive, null, 0, true);
+        }
     }
 
     private void RescanWithDiff()
