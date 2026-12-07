@@ -112,8 +112,10 @@ public sealed class SchedulerService(
         }
     }
 
-    public Reminder AddReminder(ReminderKind kind, long atEpochMs, string? note = null, int? repeatMin = null)
+    public Reminder AddReminder(ReminderKind kind, long atEpochMs, string? note = null, int? repeatMin = null,
+        string? recurrence = null, long? anchorAt = null)
     {
+        var rule = Recurrence.Parse(recurrence);
         var reminder = new Reminder
         {
             Id = $"r{Guid.NewGuid().ToString("N")[..10]}",
@@ -121,6 +123,9 @@ public sealed class SchedulerService(
             At = atEpochMs,
             Note = note,
             RepeatMin = kind == ReminderKind.Interval ? Math.Max(1, repeatMin ?? 5) : repeatMin,
+            // 只保存可解析的规则; 锚点缺省取首次时间, 保证周/双周相位稳定
+            Recurrence = rule is null ? null : recurrence,
+            AnchorAt = rule is null ? null : anchorAt ?? atEpochMs,
         };
         lock (_gate)
         {

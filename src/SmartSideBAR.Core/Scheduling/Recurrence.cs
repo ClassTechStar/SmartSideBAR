@@ -62,6 +62,42 @@ public static class Recurrence
         return new RecurrenceRule(mode.Value, Math.Clamp(interval, 1, 52), weekday, minute);
     }
 
+    private static readonly string[] WeekDayNames = ["日", "一", "二", "三", "四", "五", "六"];
+
+    /// <summary>把规则编码成存储串 "mode|interval|weekday|minute"。</summary>
+    public static string Encode(RecurrenceMode mode, int interval = 1, int? weekday = null, int? minute = null)
+    {
+        var name = mode switch
+        {
+            RecurrenceMode.Daily => "daily",
+            RecurrenceMode.Weekly => "weekly",
+            RecurrenceMode.BiWeekly => "biweekly",
+            _ => "none",
+        };
+        var day = weekday is >= 0 and <= 6 ? weekday.Value.ToString() : "";
+        var at = minute is >= 0 and <= 1439 ? minute.Value.ToString() : "";
+        return $"{name}|{Math.Clamp(interval, 1, 52)}|{day}|{at}";
+    }
+
+    /// <summary>
+    /// 给界面用的中文描述；空串/不可解析返回 null。
+    /// fallbackMinute 用于规则未写时刻时，回落到提醒自身的触发时刻。
+    /// </summary>
+    public static string? Describe(string? text, int? fallbackMinute = null)
+    {
+        if (Parse(text) is not { } rule) return null;
+        var minute = rule.StartMinute ?? fallbackMinute;
+        var time = minute is { } m ? $"{m / 60:00}:{m % 60:00}" : "";
+        var day = rule.WeekDay is { } d ? WeekDayNames[d] : null;
+        return (rule.Mode switch
+        {
+            RecurrenceMode.Daily => rule.Interval > 1 ? $"每 {rule.Interval} 天 {time}" : $"每天 {time}",
+            RecurrenceMode.Weekly => day is null ? $"每周 {time}" : $"每周{day} {time}",
+            RecurrenceMode.BiWeekly => day is null ? $"隔周 {time}" : $"隔周{day} {time}",
+            _ => "",
+        }).Trim();
+    }
+
     /// <summary>
     /// 下一次命中时刻（严格晚于 after）。anchor 用于按周/双周的相位与默认时刻。
     /// 找不到（规则异常/超过两年）时返回 null。

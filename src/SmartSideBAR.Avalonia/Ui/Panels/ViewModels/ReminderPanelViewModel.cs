@@ -209,11 +209,10 @@ internal sealed class ReminderPanelViewModel : PanelViewModel
         Reminders.Clear();
         foreach (var r in items.OrderBy(x => x.At))
         {
-            var when = DateTimeOffset.FromUnixTimeMilliseconds(r.At).ToLocalTime();
             var id = r.Id;
             Reminders.Add(new ReminderRow(
                 string.IsNullOrWhiteSpace(r.Note) ? "（无备注）" : r.Note,
-                $"{when:MM-dd HH:mm} · {KindText(r.Kind, r.RepeatMin)}",
+                WhenText(r),
                 new RelayCommand(_ =>
                 {
                     Services.Scheduler.Snooze(id, 10);
@@ -276,6 +275,15 @@ internal sealed class ReminderPanelViewModel : PanelViewModel
         "error" => AppTheme.Err,
         _ => AppTheme.Ok,
     };
+
+    /// <summary>列表时间文案: 重复提醒显示规则（每天 07:00 / 每周一 08:00），否则显示一次性/周期。</summary>
+    internal static string WhenText(Reminder reminder)
+    {
+        var when = DateTimeOffset.FromUnixTimeMilliseconds(reminder.At).ToLocalTime();
+        var kind = Recurrence.Describe(reminder.Recurrence, when.Hour * 60 + when.Minute)
+            ?? KindText(reminder.Kind, reminder.RepeatMin);
+        return $"{when:MM-dd HH:mm} · {kind}";
+    }
 
     private static string KindText(ReminderKind kind, int? repeatMin) => kind switch
     {

@@ -91,6 +91,23 @@ public class RecurrenceTests
     }
 
     [Fact]
+    public void 编码与界面描述可往返()
+    {
+        Assert.Equal("daily|1||420", Recurrence.Encode(RecurrenceMode.Daily, 1, null, 420));
+        Assert.Equal("weekly|2|1|480", Recurrence.Encode(RecurrenceMode.Weekly, 2, 1, 480));
+        Assert.Equal("biweekly|1|5|", Recurrence.Encode(RecurrenceMode.BiWeekly, 1, 5));
+
+        Assert.Equal("每天 07:00", Recurrence.Describe("daily|1||420"));
+        Assert.Equal("每周一 08:00", Recurrence.Describe("weekly|1|1|480"));
+        Assert.Equal("隔周三 09:30", Recurrence.Describe("biweekly|1|3|570"));
+        Assert.Equal("每 2 天 07:00", Recurrence.Describe("daily|2||420"));
+        // 规则没写时刻时回落到提醒自身的触发时刻
+        Assert.Equal("每周五 16:05", Recurrence.Describe("weekly|1|5|", 16 * 60 + 5));
+        Assert.Null(Recurrence.Describe(null));
+        Assert.Null(Recurrence.Describe("none|1||0"));
+    }
+
+    [Fact]
     public void 下一次命中严格晚于当前时刻()
     {
         var anchor = new DateTimeOffset(2026, 10, 5, 7, 0, 0, TimeSpan.Zero); // 周一 07:00

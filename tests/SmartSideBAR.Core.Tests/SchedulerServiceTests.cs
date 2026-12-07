@@ -197,6 +197,28 @@ public sealed class SchedulerServiceTests : IDisposable
     }
 
     [Fact]
+    public void AddReminder_WithRecurrence_PersistsRuleAndAnchor()
+    {
+        var (svc, time, _, _) = Create();
+        svc.Start();
+        var at = NowOf(time) + 60_000;
+
+        var r = svc.AddReminder(ReminderKind.Once, at, note: "早读",
+            recurrence: "weekly|1|1|420");
+
+        var stored = svc.ListReminders().Single();
+        Assert.Equal("weekly|1|1|420", stored.Recurrence);
+        Assert.Equal(at, stored.AnchorAt);
+        Assert.Equal(r.Id, stored.Id);
+
+        // 非法规则不会被写入（避免死配置）
+        var invalid = svc.AddReminder(ReminderKind.Once, NowOf(time) + 120_000, "无效");
+        Assert.Null(invalid.Recurrence);
+        Assert.Null(invalid.AnchorAt);
+        svc.Stop();
+    }
+
+    [Fact]
     public void AddReminder_PersistsToConfig()
     {
         var (svc, time, _, _) = Create();
