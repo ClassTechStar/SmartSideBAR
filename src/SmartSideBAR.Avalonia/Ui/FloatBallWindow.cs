@@ -321,6 +321,25 @@ public sealed class FloatBallWindow : Window
 
     internal int FanButtonCountForTest => _fanButtons.Count;
 
+    /// <summary>
+    /// 球当前所在显示器的工作区（物理像素）。多显示器下拖到副屏后，
+    /// 吸附与扇形展开都必须以当前屏为边界，否则松手就被拉回侧栏所在屏。
+    /// </summary>
+    private RectLike CurrentWorkArea()
+    {
+        try
+        {
+            var (x, y, w, h) = Win32Display.WorkAreaFromPoint(
+                Position.X + _sizePx / 2, Position.Y + _sizePx / 2);
+            if (w > 0 && h > 0) return new RectLike(x, y, w, h);
+        }
+        catch
+        {
+            // 查询失败回退构造时的工作区
+        }
+        return _workPx;
+    }
+
     /// <summary>P0-1: 主屏工作区（越界回中时的落点）。</summary>
     private static WorkAreaRect PrimaryWorkArea()
     {
@@ -391,13 +410,14 @@ public sealed class FloatBallWindow : Window
         Wake();
         if (_moved && !_expanded)
         {
-            // 吸附 (v1.1 SnapToEdges 语义, 物理像素)
+            // 吸附 (v1.1 SnapToEdges 语义, 物理像素); 以球当前所在屏为边界
+            var area = CurrentWorkArea();
             var snapped = FloatBallLayout.SnapToEdges(
-                (Position.X, Position.Y), (_sizePx, _sizePx), _workPx, _snapThreshold);
+                (Position.X, Position.Y), (_sizePx, _sizePx), area, _snapThreshold);
             Position = new PixelPoint(snapped.X, snapped.Y);
             _restPosition = Position;
             // P1: 持久化位置到配置, 存「相对工作区偏移」, 与 ResolveBallPosition 的读法对称
-            var rel = FloatBallLayout.ToRelativePosition((snapped.X, snapped.Y), _workPx);
+            var rel = FloatBallLayout.ToRelativePosition((snapped.X, snapped.Y), area);
             _ = _config.Set("floatBall.x", rel.X);
             _ = _config.Set("floatBall.y", rel.Y);
             _ = _config.Set("floatBall.placed", true);
@@ -419,7 +439,7 @@ public sealed class FloatBallWindow : Window
         var count = Math.Max(1, _actions.Length);
         // Core 已提供带 DPI 补偿的布局求解 (物理像素窗口 + DIP 球体偏移), 不再手算 (B3 修复)
         var (layout, win) = FanLayoutComputer.ComputeFanLayout(
-            (Position.X, Position.Y), _sizeDip, _workPx, count, _scale);
+            (Position.X, Position.Y), _sizeDip, CurrentWorkArea(), count, _scale);
 
         Width = win.Width / _scale;
         Height = win.Height / _scale;
@@ -560,6 +580,8 @@ public sealed class FloatBallWindow : Window
         "miniboard" => "板中板",
         "taskmgr" => "任务管理器",
         "settings" => "设置",
+        // 实际路由: sidebar/floatball = 显示/隐藏悬浮球 (WindowRouter); 避免讲述人读出英文 id
+        "sidebar" or "floatball" => "显示/隐藏悬浮球",
         "openSidebar" => "打开侧栏",
         _ => action,
     };

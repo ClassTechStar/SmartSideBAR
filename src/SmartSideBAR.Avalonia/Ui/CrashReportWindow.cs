@@ -28,9 +28,9 @@ internal sealed class CrashReportWindow : Window
         ShowInTaskbar = false;
         Topmost = true;
 
-        var restartSafe = M3.Button("以安全模式重启", p, () => RestartSafeMode(), M3ButtonKind.Filled);
+        // M3.Button 的 click 委托已接线, 不能再次 Click += (会启动两次进程/两次 Shutdown)
+        var restartSafe = M3.Button("以安全模式重启", p, RestartSafeMode, M3ButtonKind.Filled);
         restartSafe.HorizontalAlignment = HorizontalAlignment.Left;
-        restartSafe.Click += (_, _) => RestartSafeMode();
 
         var openLog = M3.Button("打开日志目录", p, () => { }, M3ButtonKind.Tonal);
         openLog.HorizontalAlignment = HorizontalAlignment.Left;
@@ -44,11 +44,8 @@ internal sealed class CrashReportWindow : Window
             catch { /* 打开失败不影响 */ }
         };
 
-        // 近景按钮：内容更新为实际动作（M3.Button 的 click 委托已设，这里追加原逻辑）
-
-        var close = M3.Button("知道了", p, () => Close(), M3ButtonKind.Text);
+        var close = M3.Button("知道了", p, Close, M3ButtonKind.Text);
         close.HorizontalAlignment = HorizontalAlignment.Right;
-        close.Click += (_, _) => Close();
 
         Content = new Border
         {

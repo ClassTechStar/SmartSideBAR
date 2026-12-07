@@ -118,6 +118,25 @@ public sealed class SmokeTests : IDisposable
         win.Close();
     }
 
+    [AvaloniaFact]
+    public void AppBar未注册时打开面板自动扩窗()
+    {
+        var win = BuildWindow(); // 测试用 AppBar 从未 Attach → 走回退几何
+        win.Show();
+        Pump();
+        var railWidth = win.Width;
+        var vm = (SidebarViewModel)win.DataContext!;
+
+        vm.OpenPanel(PanelKind.Capture);
+        Pump();
+        Assert.True(win.Width > railWidth, $"面板应扩窗, 实际 {railWidth}→{win.Width}");
+
+        vm.ClosePanel();
+        Pump();
+        Assert.Equal(railWidth, win.Width, 1);
+        win.Close();
+    }
+
     // ---------------------------------------------------------- 2. 批注转形链路
 
     [AvaloniaFact]

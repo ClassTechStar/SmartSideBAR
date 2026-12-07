@@ -160,10 +160,10 @@ public sealed class OobeWindow : Window
             LastStepIndex = _step,
             Prefs = prefs,
         };
-        _ = _config.Set("oobe", state);
-
         // 角色裁剪 → disabledModules (P2-3 语义)
-        // 只在既有列表上增删 recorder, 不整表覆盖, 否则会抹掉策略层下发的其他禁用项
+        // 只在既有列表上增删 recorder, 不整表覆盖, 否则会抹掉策略层下发的其他禁用项。
+        // 必须先于 oobe 完成态写入: 完成态一落盘, policy.* 即被锁相位接管
+        // (ConfigService.Set 会立即重算锁), 之后再写会被拒绝。
         if (!skipped)
         {
             var disabled = _config.Current.Policy.DisabledModules
@@ -172,6 +172,8 @@ public sealed class OobeWindow : Window
             if (!prefs.Recorder) disabled.Add("recorder");
             _ = _config.Set("policy.disabledModules", disabled);
         }
+
+        _ = _config.Set("oobe", state);
         Close();
     }
 }

@@ -222,6 +222,7 @@ public sealed class MiniBoardWindow : Window
             composite.Save(path);
             ToastService.Instance.Show($"板书已保存: {path}", "success");
             _bus?.Publish(new SmartSideBAR.Core.Telemetry.StatsRecorded("miniboard.save", 1, $"{_ink.Count} 笔"));
+            _bus?.Publish(new SmartSideBAR.Core.Telemetry.StatsRecorded("annotate.stroke", _ink.Count));
         }
         catch (Exception ex)
         {

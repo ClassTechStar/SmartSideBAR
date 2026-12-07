@@ -20,6 +20,10 @@ public sealed class SchedulerService(
     private readonly Lock _gate = new();
     private ITimer? _timer;
     private List<Reminder> _reminders = [];
+    // 导入/外部写入 reminders 后由配置通知置位, 下一次 tick 以配置为准重载。
+    // 不在通知回调里直接取锁: ConfigService.Set 持有自己的锁回调进来,
+    // 而调度线程持有 _gate 时又会去取配置锁, 直接同步重载会形成反向锁序。
+    private volatile bool _reloadPending;
 
     public void Start()
     {
@@ -55,6 +59,9 @@ public sealed class SchedulerService(
 
             if (changed) PersistIfChanged();
 
+            // 配置导入/外部编辑写 reminders 时, 私有列表必须跟随, 否则下一次落盘
+            // 会用旧列表把导入结果覆盖掉 (面板也看不到新提醒)。
+            config.Subscriptions.Subscribe("reminders", OnRemindersConfigChanged);
             _timer = time.CreateTimer(OnTick, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
             log?.LogInformation("[Scheduler] 已启动, {Count} 条提醒", _reminders.Count);
         }
@@ -66,11 +73,29 @@ public sealed class SchedulerService(
         {
             _timer?.Dispose();
             _timer = null;
+            config.Subscriptions.Unsubscribe("reminders", OnRemindersConfigChanged);
             log?.LogInformation("[Scheduler] 已停止");
         }
     }
 
-    public IReadOnlyList<Reminder> ListReminders() { lock (_gate) return _reminders.ToArray(); }
+    private void OnRemindersConfigChanged() => _reloadPending = true;
+
+    private void ApplyPendingReloadNoLock()
+    {
+        if (!_reloadPending) return;
+        _reloadPending = false;
+        _reminders = [.. config.Current.Reminders];
+        log?.LogInformation("[Scheduler] reminders 已从配置重载 ({Count} 条)", _reminders.Count);
+    }
+
+    public IReadOnlyList<Reminder> ListReminders()
+    {
+        lock (_gate)
+        {
+            ApplyPendingReloadNoLock();
+            return _reminders.ToArray();
+        }
+    }
 
     public Reminder AddReminder(ReminderKind kind, long atEpochMs, string? note = null, int? repeatMin = null)
     {
@@ -119,6 +144,7 @@ public sealed class SchedulerService(
         var dueEvents = new List<ReminderDue>();
         lock (_gate)
         {
+            ApplyPendingReloadNoLock();
             var now = NowMs();
             var changed = false;
             var toRemove = new List<string>();

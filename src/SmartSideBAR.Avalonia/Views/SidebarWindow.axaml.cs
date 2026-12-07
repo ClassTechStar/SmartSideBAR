@@ -62,6 +62,7 @@ public partial class SidebarWindow : Window
                 // 仅在"关→开"跃迁时滑入; 面板间切换（开→开）内容直接替换, 不重播动画
                 if (Vm.PanelOpen && !wasPanelOpen) AnimatePanelIn();
                 wasPanelOpen = Vm.PanelOpen;
+                ApplyFallbackGeometry(Vm.PanelOpen);
             }
         };
 
@@ -350,11 +351,8 @@ public partial class SidebarWindow : Window
         var tokens = DesignTokens.Current;
         // §7.1 宽度参数化: display.railWidthDip/panelWidthDip 覆盖 XAML 字面量与令牌
         // (DisplayNormalize 已钳制 56-120 / 280-520); AppBar 协商宽度由 WindowManager 同源传入
-        var display = _services.Config.Current.Display;
-        RailCapsule.Width = display.RailWidthDip;
-        PanelHost.Width = display.PanelWidthDip;
+        ApplyDisplayGeometry();
 
-        PanelHost.Width = tokens.Panel.WidthDip;
         PanelHost.CornerRadius = new global::Avalonia.CornerRadius(tokens.Panel.Radius);
 
         RailCapsule.CornerRadius = new global::Avalonia.CornerRadius(tokens.Capsule.Radius);
@@ -364,6 +362,38 @@ public partial class SidebarWindow : Window
             DockArrowIcon.Width = tokens.Dock.ArrowSizePx;
             DockArrowIcon.Height = tokens.Dock.ArrowSizePx;
         }
+    }
+
+    /// <summary>
+    /// AppBar 未注册 (安全模式/注册失败) 时没有系统 MoveWindow, 展开面板必须由窗口自己
+    /// 扩宽并贴住屏缘, 否则内容被裁在 72DIP 的 rail 窗口里, 用户会以为"点 rail 没反应"。
+    /// </summary>
+    internal void ApplyFallbackGeometry(bool expanded)
+    {
+        if (_services.AppBar.IsRegistered) return;
+        var hwnd = TryGetPlatformHandle()?.Handle ?? 0;
+        var display = _services.Config.Current.Display;
+        var wa = display.MonitorIndex is int index && index >= 0
+            ? Windows.Native.Win32Display.WorkAreaByIndex(index)
+            : Windows.Native.Win32Display.WorkAreaFromHwnd(hwnd);
+        var scale = Windows.Native.Win32Display.GetScaling(hwnd);
+        if (scale <= 0) scale = 1.0;
+        var widthPx = (int)Math.Round(
+            (expanded ? display.RailWidthDip + display.PanelWidthDip : display.RailWidthDip) * scale);
+        var heightPx = (int)Math.Round(wa.H * (1 - 2 * AppBarService.CapsuleMarginRatio));
+        var x = _side == AppBarEdge.Left ? wa.X : wa.X + wa.W - widthPx;
+        var y = wa.Y + (int)Math.Round(wa.H * AppBarService.CapsuleMarginRatio);
+        Width = widthPx / scale;
+        Height = heightPx / scale;
+        Position = new PixelPoint(x, y);
+    }
+
+    /// <summary>轨宽/面板宽度以 display.* 为唯一事实源 (设置页保存后可就地应用)。</summary>
+    internal void ApplyDisplayGeometry()
+    {
+        var display = _services.Config.Current.Display;
+        RailCapsule.Width = display.RailWidthDip;
+        PanelHost.Width = display.PanelWidthDip;
     }
 
     private void ShowPanel(PanelKind kind)
@@ -462,9 +492,12 @@ public partial class SidebarWindow : Window
     private void AnimatePanelIn()
     {
         var tokens = DesignTokens.Current;
+        // 面板目标宽度必须跟 display.panelWidthDip 走, 否则用户在设置页调宽后
+        // 动画收尾会把面板拉回令牌默认值 (AppBar 仍按新宽度预留 → 右侧留空/裁切)。
+        var panelWidth = _services.Config.Current.Display.PanelWidthDip;
         if (_services.Config.Current.Appearance.ReduceMotion || SafeMode.FromEnvironment())
         {
-            PanelHost.Width = tokens.Panel.WidthDip;
+            PanelHost.Width = panelWidth;
             PanelBody.Opacity = 1;
             return;
         }
@@ -485,7 +518,7 @@ public partial class SidebarWindow : Window
             Children =
             {
                 new KeyFrame { Cue = new Cue(0), Setters = { new Setter(WidthProperty, 0d) } },
-                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(WidthProperty, tokens.Panel.WidthDip) } },
+                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(WidthProperty, panelWidth) } },
             },
         };
         _ = width.RunAsync(PanelHost);
@@ -506,7 +539,7 @@ public partial class SidebarWindow : Window
         // 落定本地值, 不依赖 FillMode 的语义差异; 同时恢复语义对齐
         DispatcherTimer.RunOnce(() =>
         {
-            PanelHost.Width = tokens.Panel.WidthDip;
+            PanelHost.Width = panelWidth;
             PanelBody.Opacity = 1;
             PanelHost.HorizontalAlignment = original;
         }, TimeSpan.FromMilliseconds(tokens.Motion.PanelMs + 50));

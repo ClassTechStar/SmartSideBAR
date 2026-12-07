@@ -25,7 +25,6 @@ public sealed class GeneralSettingsViewModel(IShellService shell, ISettingsHost 
     private int _iconIndex = 1;
     private int _topmostIndex = 1;
     private bool _collapseOnFocusLoss;
-    private bool _liquidGlass = true;
 
     /// <summary>XAML 绑定的数据源 (静态数组不能直接绑定)。</summary>
     public IReadOnlyList<string> SideOptionsSource => SideOptions;
@@ -73,8 +72,6 @@ public sealed class GeneralSettingsViewModel(IShellService shell, ISettingsHost 
 
     public bool CollapseOnFocusLoss { get => _collapseOnFocusLoss; set => SetProperty(ref _collapseOnFocusLoss, value); }
 
-    public bool LiquidGlass { get => _liquidGlass; set => SetProperty(ref _liquidGlass, value); }
-
     public override void LoadFrom(SidekickConfig config)
     {
         LessonText = LessonPeriodText.Format(config.Lesson.Periods);
@@ -100,7 +97,6 @@ public sealed class GeneralSettingsViewModel(IShellService shell, ISettingsHost 
             _ => 1,
         };
         CollapseOnFocusLoss = config.Display.CollapseOnFocusLoss;
-        LiquidGlass = config.Appearance.LiquidGlass;
     }
 
     public override IEnumerable<ConfigChange> CollectChanges()
@@ -130,7 +126,8 @@ public sealed class GeneralSettingsViewModel(IShellService shell, ISettingsHost 
             _ => "normal",
         }));
         changes.Add(ConfigChange.From("display.collapseOnFocusLoss", CollapseOnFocusLoss));
-        changes.Add(ConfigChange.From("appearance.liquidGlass", LiquidGlass));
+        // appearance.liquidGlass 的唯一属主是「外观」页; 常规页重复写会在批量保存时
+        // 用旧快照覆盖用户在外观页刚改的值 (按页序后写者胜)。
 
         var periods = LessonPeriodText.Parse(LessonText);
         if (string.IsNullOrWhiteSpace(LessonText) || periods.Count > 0)
@@ -157,5 +154,16 @@ public sealed class GeneralSettingsViewModel(IShellService shell, ISettingsHost 
     }
 
     /// <summary>开机自启是系统态而非配置项, 保存后由宿主应用。</summary>
-    public void ApplyShellSettings() => shell.SetAutoLaunch(AutoLaunch);
+    public void ApplyShellSettings()
+    {
+        try
+        {
+            shell.SetAutoLaunch(AutoLaunch);
+        }
+        catch (Exception ex)
+        {
+            // 组策略/受限账户会拒绝写 HKCU\Run; 不能让保存按钮因此崩溃
+            host.Toast($"开机自启设置失败: {ex.Message}", "error");
+        }
+    }
 }

@@ -107,12 +107,6 @@
                       IsChecked="{Binding CollapseOnFocusLoss, Mode=TwoWay}"/>
           </Grid>
           <Grid ColumnDefinitions="*,Auto" MinHeight="36" Margin="0,3">
-            <TextBlock Classes="rowDesc" VerticalAlignment="Center" Text="质感"/>
-            <CheckBox Grid.Column="1" VerticalAlignment="Center"
-                      Content="液态玻璃质感"
-                      IsChecked="{Binding LiquidGlass, Mode=TwoWay}"/>
-          </Grid>
-          <Grid ColumnDefinitions="*,Auto" MinHeight="36" Margin="0,3">
             <TextBlock Classes="rowDesc" VerticalAlignment="Center"
                        Text="演示/看片等全屏场景自动收起为底角方块"/>
             <CheckBox Grid.Column="1" VerticalAlignment="Center"

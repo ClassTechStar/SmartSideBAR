@@ -142,7 +142,8 @@ public sealed class ClipboardMonitor : IWndProcHook, IDisposable
             var buf = Marshal.AllocCoTaskMem((len + 1) * 2);
             try
             {
-                var n = DragQueryFile(hDrop, unchecked((uint)i), buf, (uint)((len + 1) * 2));
+                // cch 是 WCHAR 字符数，不是字节数；传 (len+1)*2 会让 shell32 越界写
+                var n = DragQueryFile(hDrop, unchecked((uint)i), buf, (uint)(len + 1));
                 paths.Add(Marshal.PtrToStringUni(buf, (int)n) ?? "");
             }
             finally { Marshal.FreeCoTaskMem(buf); }

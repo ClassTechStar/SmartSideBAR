@@ -61,7 +61,10 @@ public sealed class HotkeyService : IHotkeyService, IDisposable
     {
         if (!HotkeyParser.TryParse(hotkeyText, out var combo))
         {
-            _log?.LogWarning("[Hotkey] 无法解析热键文本: {Slot}={Text}", slot, hotkeyText);
+            // 清空/非法文本 = 用户想解绑: 必须先注销旧绑定, 否则旧热键继续生效,
+            // 而设置页仍提示"已保存"。
+            Unregister(slot);
+            _log?.LogWarning("[Hotkey] 无法解析热键文本, 已注销旧绑定: {Slot}={Text}", slot, hotkeyText);
             return false;
         }
         lock (_gate)

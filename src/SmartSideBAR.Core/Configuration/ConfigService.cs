@@ -63,6 +63,10 @@ public sealed class ConfigService(
     private readonly object _writeGate = new(); // 串行化所有落盘（同步路径与后台消费者）
     private JsonNode? _pendingRoot;
     private Timer? _persistTimer;
+    // 白名单与默认值都以默认 schema 为准, 而不是当前 _root。
+    // null 写入会删键, 若对照 _root 判断, 删除后该键本会话就永久不可再写。
+    private HashSet<string>? _knownKeys;
+    private JsonObject? _defaultRoot;
 
     /// <summary>P0-A: 最近一次加载的策略层是否可信（false = 已按不受信策略降级）。</summary>
     public bool LastPolicyUntrusted { get; private set; }
@@ -179,6 +183,9 @@ public sealed class ConfigService(
             ApplyValueNoLock(dotPath, value);
 
             RefreshTypedNoLock();
+            // OOBE 完成态可能在会话中被写入 (首启向导): 锁相位必须随配置即时刷新,
+            // 否则本会话 policy.* 仍可被配置导入覆盖, 直到重启才生效。
+            ApplyOobePhaseLock();
             if (_asyncPersist)
             {
                 // 先让 UI 看到变化，再交给后台写盘（防抖合并）
@@ -220,6 +227,7 @@ public sealed class ConfigService(
             if (changed.Count == 0) return 0;
 
             RefreshTypedNoLock();
+            ApplyOobePhaseLock();
             if (_asyncPersist)
             {
                 QueuePersistNoLock();
@@ -265,14 +273,25 @@ public sealed class ConfigService(
         var node = _root;
         for (var i = 0; i < segments.Length - 1; i++)
         {
-            node = node[segments[i]]!; // 白名单已保证存在
+            // 白名单已保证路径在 schema 中存在; 这里只兜底未 Load 的空根
+            if (node is not JsonObject obj) return;
+            if (obj[segments[i]] is not JsonObject child)
+            {
+                child = new JsonObject();
+                obj[segments[i]] = child;
+            }
+            node = child;
         }
-        // JSON null 一律视为「恢复默认」: 移除该键, 反序列化时回落 schema 默认值。
-        // 直接写显式 null 会让非可空字段在 RefreshTyped 时 NRE —— 配置导出→导入
-        // 闭环 (Desensitize 写入 "dir":null) 必踩。
+        // JSON null 一律视为「恢复默认」: 写回 schema 默认值。
+        // 不能删键 —— 源生成反序列化不执行 record 属性初始化器, 缺键会让 int 变 0,
+        // 与"恢复默认"语义不符 (配置导出→导入的 "dir":null 闭环也依赖这里)。
         if (value is null || value.ToJsonString() == "null")
         {
-            if (node is System.Text.Json.Nodes.JsonObject obj) obj.Remove(segments[^1]);
+            if (node is System.Text.Json.Nodes.JsonObject obj)
+            {
+                if (TryGetDefaultValue(segments, out var fallback)) obj[segments[^1]] = fallback?.DeepClone();
+                else obj.Remove(segments[^1]);
+            }
             else log?.LogWarning("[Config] null 写入目标非对象容器, 跳过: {Key}", dotPath);
         }
         else
@@ -353,6 +372,80 @@ public sealed class ConfigService(
         }
     }
 
+    /// <summary>
+    /// 容错反序列化: 单个字段类型不符 (手工编辑/互认文件写坏) 只丢弃该字段并重试,
+    /// 不能整树回退默认值 —— 否则设置页全部显示默认, 一点保存用户的其余配置就被覆盖。
+    /// </summary>
+    private SidekickConfig DeserializeTolerant()
+    {
+        var root = _root.DeepClone();
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            try
+            {
+                return root.Deserialize(ConfigJsonContext.Default.SidekickConfig) ?? new SidekickConfig();
+            }
+            catch (JsonException ex) when (TryRepairBadPath(root, ex.Path))
+            {
+                log?.LogWarning("[Config] 重置类型不符的配置项 {Path}: {Message}", ex.Path, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                log?.LogWarning(ex, "[Config] 配置 schema 反序列化失败, 回退默认值");
+                break;
+            }
+        }
+        return new SidekickConfig();
+    }
+
+    /// <summary>按 JsonException.Path（$.a.b）把坏字段重置为 schema 默认值；数组/复杂路径放弃修复。</summary>
+    private bool TryRepairBadPath(JsonNode? root, string? jsonPath)
+    {
+        if (root is null || ParseJsonPath(jsonPath) is not { } segments) return false;
+        var node = root;
+        for (var i = 0; i < segments.Length - 1; i++)
+        {
+            if (node is not JsonObject obj || obj[segments[i]] is not JsonObject next) return false;
+            node = next;
+        }
+        if (node is not JsonObject target) return false;
+        if (TryGetDefaultValue(segments, out var fallback)) target[segments[^1]] = fallback?.DeepClone();
+        else target.Remove(segments[^1]);
+        return true;
+    }
+
+    private static string[]? ParseJsonPath(string? jsonPath)
+    {
+        if (string.IsNullOrEmpty(jsonPath) || jsonPath[0] != '$') return null;
+        var trimmed = jsonPath.TrimStart('$', '.');
+        if (trimmed.Length == 0) return null;
+        var segments = trimmed.Split('.');
+        return segments.Any(s => s.Length == 0 || s.Contains('[')) ? null : segments;
+    }
+
+    /// <summary>取默认 schema 的节点值 (可能是 JSON null)。</summary>
+    private bool TryGetDefaultValue(string[] segments, out JsonNode? value)
+    {
+        JsonNode? cursor = DefaultRoot();
+        foreach (var segment in segments)
+        {
+            if (cursor is not JsonObject obj || !obj.TryGetPropertyValue(segment, out cursor))
+            {
+                value = null;
+                return false;
+            }
+        }
+        value = cursor;
+        return true;
+    }
+
+    private JsonObject DefaultRoot()
+    {
+        _defaultRoot ??= JsonSerializer.SerializeToNode(
+            CreateDefault(), ConfigJsonContext.Default.SidekickConfig) as JsonObject ?? new JsonObject();
+        return _defaultRoot;
+    }
+
     /// <summary>读文件兜底: IO 异常返回 null (同步盘占用/权限/损坏)。</summary>
     private static string? TryReadFile(string path)
     {
@@ -363,17 +456,8 @@ public sealed class ConfigService(
     private void RefreshTypedNoLock()
     {
         // schema 反序列化兜底: JSON 合法但类型不符 (手工编辑/互认文件写坏) 不允许
-        // 崩出 Load() —— 那是启动即死; 回退默认值, 下次保存覆盖修复。
-        SidekickConfig typed;
-        try
-        {
-            typed = _root.Deserialize(ConfigJsonContext.Default.SidekickConfig) ?? new SidekickConfig();
-        }
-        catch (Exception ex)
-        {
-            log?.LogWarning(ex, "[Config] 配置 schema 反序列化失败, 回退默认值");
-            typed = new SidekickConfig();
-        }
+        // 崩出 Load() —— 那是启动即死; 坏字段逐个重置为 schema 默认, 其余配置保留。
+        var typed = DeserializeTolerant();
         // 路径变量展开与钳制 (与 config.ts 加载尾段一致)
         typed = typed with
         {
@@ -507,13 +591,27 @@ public sealed class ConfigService(
 
     private bool IsKnownKey(string dotPath)
     {
-        var node = _root;
-        foreach (var seg in dotPath.Split('.'))
+        _knownKeys ??= CollectSchemaPaths(DefaultRoot());
+        return _knownKeys.Contains(dotPath);
+    }
+
+    /// <summary>枚举默认 schema 的全部点分路径 (对象与数组节点都算已知键)。</summary>
+    private static HashSet<string> CollectSchemaPaths(JsonNode? root)
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Walk(root, "");
+        return keys;
+
+        void Walk(JsonNode? node, string prefix)
         {
-            if (node is not JsonObject obj || !obj.ContainsKey(seg)) return false;
-            node = obj[seg]!;
+            if (node is not JsonObject obj) return;
+            foreach (var (name, child) in obj)
+            {
+                var path = prefix.Length == 0 ? name : prefix + "." + name;
+                keys.Add(path);
+                Walk(child, path);
+            }
         }
-        return true;
     }
 
     private static void DeepMerge(JsonObject target, JsonObject overlay)

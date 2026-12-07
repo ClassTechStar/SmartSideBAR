@@ -40,6 +40,19 @@ public sealed class AppBarServiceTests
     }
 
     [Fact]
+    public void UpdateWidths_ReappliesRailGeometryImmediately()
+    {
+        var (svc, api, _, _, geometry, _, _) = TestEnv.CreateService();
+        svc.Attach(Hwnd, AppBarEdge.Right, Rail, Expanded);
+        var before = geometry.Count;
+
+        svc.UpdateWidths(80, 500);
+
+        Assert.Equal(80, api.MoveRequests[^1].Rect.W); // 收起态按新 rail 宽度重排
+        Assert.True(geometry.Count > before);           // 几何事件已同步给 UI
+    }
+
+    [Fact]
     public void Attach_RegisterFails_FallsBack_NoHookNoMove()
     {
         var (svc, api, hook, _, _, _, _) = TestEnv.CreateService();

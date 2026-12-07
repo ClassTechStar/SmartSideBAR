@@ -54,6 +54,7 @@ public sealed class UsbDeviceWatcher(
     private Dictionary<string, UsbDriveInfo> _lastDrives = [];
     private ManagementEventWatcher? _wmiWatcher;
     private bool _running;
+    private int _rescanInFlight;
 
     public void Start(nint hostHwnd)
     {
@@ -101,6 +102,7 @@ public sealed class UsbDeviceWatcher(
                 _ = Task.Run(async () =>
                 {
                     await Task.Delay(delay).ConfigureAwait(false);
+                    if (!_running) return;
                     RescanWithDiff();
                 });
             };
@@ -140,23 +142,26 @@ public sealed class UsbDeviceWatcher(
             return 0;
         }
 
-        // 到达/移除/设备节点变化 三类都要重扫; 卷挂载后文件系统可能未就绪, 延迟再扫一次
-        RescanWithDiff();
+        // 设备节点变化等非卷事件: 同步 WMI 枚举(磁盘→分区→逻辑盘)会把 UI 线程卡住数百毫秒,
+        // 统一交给后台合并重扫; 卷到达/移除已由上面的快路径即时广播。
         ScheduleRescan();
         return 0;
     }
 
-    /// <summary>卷挂载后文件系统可能未就绪：延迟一次补扫（同时做 WMI enrichment）。</summary>
+    /// <summary>卷挂载后文件系统可能未就绪：延迟一次补扫（同时做 WMI enrichment）。
+    /// 插拔风暴会连发多条设备消息, 用单飞标志合并成一次重扫。</summary>
     private void ScheduleRescan()
     {
+        if (Interlocked.Exchange(ref _rescanInFlight, 1) == 1) return;
         _ = Task.Run(async () =>
         {
             try
             {
                 await Task.Delay(900).ConfigureAwait(false);
-                RescanWithDiff();
+                if (_running) RescanWithDiff();
             }
             catch { /* 尽力而为 */ }
+            finally { Interlocked.Exchange(ref _rescanInFlight, 0); }
         });
     }
 

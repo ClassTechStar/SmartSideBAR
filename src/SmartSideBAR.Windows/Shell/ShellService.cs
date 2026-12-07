@@ -73,7 +73,11 @@ public sealed class ShellService(ConfigService config, ILogger<ShellService>? lo
     public bool GetAutoLaunch()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        return key?.GetValue(AppName) is string;
+        if (key?.GetValue(AppName) is not string command) return false;
+        // 升级/移动安装目录后旧值仍存在, 只判断"有值"会让界面显示已启用但登录不启动。
+        var exe = Environment.ProcessPath;
+        return string.IsNullOrEmpty(exe)
+            || command.Contains(exe, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool IsAllowedHost(string host)

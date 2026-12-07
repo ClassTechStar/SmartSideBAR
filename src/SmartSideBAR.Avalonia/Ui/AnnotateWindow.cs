@@ -226,6 +226,8 @@ public sealed class AnnotateWindow : Window
             }
             ToastService.Instance.Show($"批注已保存: {path}", "success");
             _bus?.Publish(new SmartSideBAR.Core.Telemetry.StatsRecorded("annotate.save", 1, $"{_ink.Count} 笔"));
+            // 快捷面板「批注笔迹」此前无 producer, 统计恒为 0
+            _bus?.Publish(new SmartSideBAR.Core.Telemetry.StatsRecorded("annotate.stroke", _ink.Count));
             Close();
         }
         catch (Exception ex)

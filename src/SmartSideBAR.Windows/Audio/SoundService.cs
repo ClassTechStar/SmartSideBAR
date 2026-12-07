@@ -44,10 +44,14 @@ public sealed class SoundService(ILogger<SoundService>? log = null) : ISoundServ
         }
     }
 
+    // 播放代数: 上一遍的 5s 关闭定时器不能关掉下一遍刚打开的同一别名。
+    private static int _playGeneration;
+
     /// <summary>MCI 播放 MP3 (音量 0~1 → 0~1000); fire-and-forget, 结束自动关闭别名。</summary>
     private void PlayMp3(string path, double volume)
     {
         var alias = "ssbReminder";
+        var generation = Interlocked.Increment(ref _playGeneration);
         // 重复播放 (repeat 2..5, 间隔 <5s) 时上一个别名还开着 —— 直接 open 会
         // MCIERR_DUPLICATE_ALIAS, 只有第一遍出声。先 close 再 open。
         _ = Winmm.mciSendString($"close {alias}", null, 0, 0);
@@ -66,7 +70,11 @@ public sealed class SoundService(ILogger<SoundService>? log = null) : ISoundServ
             try
             {
                 await Task.Delay(5000).ConfigureAwait(false);
-                Winmm.mciSendString($"close {alias}", null, 0, 0);
+                // 期间又播了下一遍 → 本定时器过期, 不能再关新别名 (会截断铃声)
+                if (Volatile.Read(ref _playGeneration) == generation)
+                {
+                    Winmm.mciSendString($"close {alias}", null, 0, 0);
+                }
             }
             catch { /* 尽力而为 */ }
         });

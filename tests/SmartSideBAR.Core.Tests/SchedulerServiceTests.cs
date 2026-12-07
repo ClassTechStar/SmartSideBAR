@@ -68,6 +68,31 @@ public sealed class SchedulerServiceTests : IDisposable
     }
 
     [Fact]
+    public void ExternalReminderImport_IsPickedUpBeforeNextTick()
+    {
+        var config = new ConfigService(new ConfigPaths(
+            Path.Combine(_dir, "user", "config.json"), Path.Combine(_dir, "pd", "policy.json"), null, null));
+        config.Load();
+        var bus = new EventBus();
+        var due = new List<ReminderDue>();
+        bus.Subscribe<ReminderDue>(due.Add);
+        var time = new FakeTimeProvider();
+        var svc = new SchedulerService(config, bus, time);
+        svc.Start();
+
+        // 配置导入绕过调度器直接写 reminders: 私有列表必须跟随, 否则下一次落盘会覆盖导入结果
+        config.Set("reminders", new List<Reminder>
+        {
+            new() { Id = "imp", Kind = ReminderKind.Once, At = NowOf(time) + 1_000, Note = "导入" },
+        });
+        Assert.Equal("imp", svc.ListReminders().Single().Id);
+
+        time.Advance(TimeSpan.FromSeconds(2));
+        Assert.Contains(due, d => d.Id == "imp");
+        svc.Stop();
+    }
+
+    [Fact]
     public void Once_FiresAndRemoved()
     {
         var (svc, time, _, due) = Create();

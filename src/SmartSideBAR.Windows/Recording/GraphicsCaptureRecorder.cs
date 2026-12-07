@@ -65,6 +65,7 @@ public sealed class GraphicsCaptureRecorder(IEventBus bus, ILogger<GraphicsCaptu
     private int _samplesDelivered;   // 真正交给转码器的采样数
     private int _waitTimeouts;       // 取帧等待超时次数
     private int _nullSamples;        // 交付 null（结束信号）次数
+    private int _terminalStatusPublished; // 一次录制只广播一次结束态 (停止超时与泵收尾可能竞争)
     private volatile bool _paused;
     private readonly ManualResetEventSlim _pauseGate = new(true);
     private readonly object _pauseLock = new();
@@ -192,12 +193,25 @@ public sealed class GraphicsCaptureRecorder(IEventBus bus, ILogger<GraphicsCaptu
         _pauseGate.Set();
         _lastSampleTs = TimeSpan.Zero;
         _sessionEpoch++;
+        Interlocked.Exchange(ref _terminalStatusPublished, 0);
         _recording = true;
         _startedAt = DateTimeOffset.Now;
-        _session = _framePool.CreateCaptureSession(item);
-        _session.IsCursorCaptureEnabled = true;
-        _framePool.FrameArrived += OnFrameArrived;
-        _session.StartCapture();
+        try
+        {
+            _session = _framePool.CreateCaptureSession(item);
+            _session.IsCursorCaptureEnabled = true;
+            _framePool.FrameArrived += OnFrameArrived;
+            _session.StartCapture();
+        }
+        catch (Exception ex)
+        {
+            // 采集会话创建/启动失败必须复位状态, 否则 IsRecording 永久为 true,
+            // 之后所有"开始录制"都会撞 "已在录制中"。
+            log?.LogError(ex, "[Recorder] 采集会话启动失败");
+            Cleanup();
+            PublishTerminal(null, "采集启动失败（屏幕采集不可用）");
+            throw;
+        }
 
         // 转码泵: SampleRequested 阻塞取帧, StopAsync 交付 null 使其自然收尾 (MP4 moov 完整)
         // 关键保底：本机的 MediaFoundation 管道（骁龙 ARM 上的 x64 仿真）可能让
@@ -261,10 +275,8 @@ public sealed class GraphicsCaptureRecorder(IEventBus bus, ILogger<GraphicsCaptu
         if (prepared is null)
         {
             log?.LogError("[Recorder] 转码器准备失败 —— 本机媒体管道不可用, 已放弃本次录制");
-            _recording = false;
-            _startedAt = null;
             Cleanup();
-            bus.Publish(new RecorderStatusChanged(false, null, "转码器准备失败（本机媒体管道不可用）"));
+            PublishTerminal(null, "转码器准备失败（本机媒体管道不可用）");
             throw new InvalidOperationException("MediaTranscoder 准备失败（本机媒体管道不可用）");
         }
         _prepared = prepared;
@@ -295,8 +307,6 @@ public sealed class GraphicsCaptureRecorder(IEventBus bus, ILogger<GraphicsCaptu
                     log?.LogWarning(ex, "[Recorder] 输出流收尾失败");
                 }
                 _output = null;
-                _recording = false;
-                _startedAt = null;
                 var size = File.Exists(_filePath) ? new FileInfo(_filePath).Length : 0;
                 log?.LogInformation(
                     "[Recorder] 转码结束: 到达帧={Arrived} 交付采样={Delivered} 超时={Timeouts} 结束信号={Nulls} 文件大小={Size}B",
@@ -305,7 +315,7 @@ public sealed class GraphicsCaptureRecorder(IEventBus bus, ILogger<GraphicsCaptu
                 {
                     log?.LogWarning("[Recorder] 产出 0 字节 —— 通常为采集端没送帧或采样立即 EOF");
                 }
-                bus.Publish(new RecorderStatusChanged(false, _filePath, null));
+                PublishTerminal(_filePath, null);
             }
         }, CancellationToken.None);
 
@@ -342,10 +352,27 @@ public sealed class GraphicsCaptureRecorder(IEventBus bus, ILogger<GraphicsCaptu
         }
 
         Cleanup();
+        if (_recording)
+        {
+            // 泵挂死/收尾超时: 强制复位并广播失败, 否则 UI 永远停在"录制中"且无法再开新录制
+            log?.LogWarning("[Recorder] 转码泵未在 15s 内收尾, 强制复位录制状态");
+            PublishTerminal(_filePath, "录制收尾超时（文件可能不完整）");
+        }
         var bytes = _filePath is { } path && File.Exists(path) ? new FileInfo(path).Length : 0;
         log?.LogInformation("[Recorder] 完成 {Path} ({Bytes} 字节)", _filePath, bytes);
         _pump = null;
         return _filePath;
+    }
+
+    /// <summary>结束态只广播一次: 停止超时路径与转码泵 finally 可能同时到达。</summary>
+    private void PublishTerminal(string? filePath, string? error)
+    {
+        _recording = false;
+        _startedAt = null;
+        if (Interlocked.Exchange(ref _terminalStatusPublished, 1) == 0)
+        {
+            bus.Publish(new RecorderStatusChanged(false, filePath, error));
+        }
     }
 
     private void OnFrameArrived(WinCapture.Direct3D11CaptureFramePool sender, object args)

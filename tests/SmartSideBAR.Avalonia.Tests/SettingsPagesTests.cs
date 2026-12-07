@@ -156,6 +156,19 @@ public sealed class SettingsPagesTests : IDisposable
         window.Close();
     }
 
+    [Fact]
+    public void 液态玻璃键只由外观页唯一写入()
+    {
+        var appearance = new AppearanceSettingsViewModel();
+        appearance.LoadFrom(_config.Current);
+        var general = new GeneralSettingsViewModel(new FakeShell(), new RecordingHost());
+        general.LoadFrom(_config.Current);
+
+        // 常规页重复收集会用打开时的旧快照覆盖外观页刚改的值（批量保存后写者胜）
+        Assert.Contains(appearance.CollectChanges(), c => c.Path == "appearance.liquidGlass");
+        Assert.DoesNotContain(general.CollectChanges(), c => c.Path == "appearance.liquidGlass");
+    }
+
     [AvaloniaFact]
     public void 设置窗全部分页可打开()
     {

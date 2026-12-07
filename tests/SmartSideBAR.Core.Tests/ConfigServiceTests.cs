@@ -62,6 +62,45 @@ public sealed class ConfigServiceTests : IDisposable
     }
 
     [Fact]
+    public void Load_OneBadTypedField_KeepsOtherUserSettings()
+    {
+        var paths = MakePaths();
+        Directory.CreateDirectory(Path.Combine(_dir, "user"));
+        File.WriteAllText(paths.UserConfigPath,
+            """{"printer":{"pollIntervalSec":"abc"},"ime":{"slot1":"搜狗输入法"}}""");
+        var svc = new ConfigService(paths);
+        svc.Load();
+
+        // 单个字段类型不符只丢弃该字段, 不能把整份配置回退默认 (否则用户一保存就全丢)
+        Assert.Equal("搜狗输入法", svc.Current.Ime.Slot1);
+        Assert.Equal(10, svc.Current.Printer.PollIntervalSec);
+    }
+
+    [Fact]
+    public void NullWrite_RestoresSchemaDefault_AndKeyStaysWritable()
+    {
+        var svc = new ConfigService(MakePaths());
+        svc.Load();
+        // 导出脱敏会写 null。源生成反序列化不执行 record 属性初始化器，
+        // 删键会让 int 变 0，因此 null 必须写回 schema 默认值。
+        Assert.True(svc.Set("printer.pollIntervalSec", (JsonNode?)null));
+        Assert.Equal(10, svc.Current.Printer.PollIntervalSec);
+        // 白名单对照默认 schema: 恢复默认后仍可继续写入
+        Assert.True(svc.Set("printer.pollIntervalSec", 30));
+        Assert.Equal(30, svc.Current.Printer.PollIntervalSec);
+    }
+
+    [Fact]
+    public void OobeCompleted_LocksPolicyImmediately()
+    {
+        var svc = new ConfigService(MakePaths());
+        svc.Load();
+        Assert.True(svc.Set("oobe.completed", true));
+        Assert.True(svc.Subscriptions.IsLocked("policy."));
+        Assert.False(svc.Set("policy.disabledModules", new[] { "usb" }));
+    }
+
+    [Fact]
     public void Load_ArrayOverlay_ReplacesWhole()
     {
         var paths = MakePaths();

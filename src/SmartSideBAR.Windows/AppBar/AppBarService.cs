@@ -79,6 +79,14 @@ public sealed class AppBarService(
         Reposition(CurrentWidthPx);
     }
 
+    /// <summary>设置页改轨宽/面板宽度后即时生效 (未注册时仅更新字段, 下次 Attach 使用)。</summary>
+    public void UpdateWidths(int railWidthPx, int expandedWidthPx)
+    {
+        _railPx = Math.Max(2, railWidthPx);
+        _expandedPx = Math.Max(_railPx, expandedWidthPx);
+        if (_registered) Reposition(CurrentWidthPx);
+    }
+
     /// <summary>
     /// B4: 自动隐藏 AppBar, 注册 ABM_SETAUTOHIDEBAR, 全屏时不遮挡, 鼠标贴边唤出。
     /// 这是 913dc35 用户抱怨「右侧屏幕被 AppBar 占用」的正面解:

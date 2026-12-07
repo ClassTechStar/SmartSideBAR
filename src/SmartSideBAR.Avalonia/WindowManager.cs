@@ -59,6 +59,7 @@ public sealed class WindowManager(
     private ReminderWindow? _reminder;
     private bool _docked;
     private AppBarEdge _side = AppBarEdge.Right;
+    private string _railTriggerAtCreate = "always";
     private (nint Hwnd, int RailPx, int ExpandedPx) _attachInfo;
     private bool _topmostKeeperActive;
     private EdgeTriggerWindow? _edgeTrigger;
@@ -93,6 +94,7 @@ public sealed class WindowManager(
         var cfg = config.Current;
         var side = cfg.Display.SidebarSide == SidebarSide.Left ? AppBarEdge.Left : AppBarEdge.Right;
         _side = side;
+        _railTriggerAtCreate = cfg.Display.RailTrigger;
 
         // P2-6: 内置模块作为源码级扩展登记, 设置页「自动化」的扩展状态区消费
         ExtensionHost.Registry.TryRegister(new ExtensionManifest(
@@ -131,6 +133,7 @@ public sealed class WindowManager(
                 log.LogWarning("[Window] 安全模式：跳过 AppBar 注册与悬浮球，仅保留侧栏本体");
                 win.Topmost = true;
                 StartTopmostKeeper(win);
+                win.ApplyFallbackGeometry(false);
             }
             else if (appBar.Attach(hwnd, side, railPx, expandedPx))
             {
@@ -142,6 +145,7 @@ public sealed class WindowManager(
                 win.Topmost = true;
                 StartTopmostKeeper(win);
                 log.LogWarning("[Window] AppBar 注册失败 → Topmost 回退");
+                win.ApplyFallbackGeometry(false);
             }
 
             // ---- 常驻服务挂接 (同一 WndProcHook 基础设施) ----
@@ -331,28 +335,54 @@ public sealed class WindowManager(
         });
     }
 
+    /// <summary>按当前 display.* 重算 AppBar 预留宽度并（已注册时）立即重排。</summary>
+    private void ApplyDisplayWidths()
+    {
+        if (_attachInfo.Hwnd == 0) return;
+        var scale = Windows.Native.Win32Display.GetScaling(_attachInfo.Hwnd);
+        if (scale <= 0) scale = 1.0;
+        var railPx = (int)Math.Round(RailWidthDip * scale);
+        var expandedPx = (int)Math.Round((RailWidthDip + PanelWidthDip) * scale);
+        _attachInfo = (_attachInfo.Hwnd, railPx, expandedPx);
+        appBar.UpdateWidths(railPx, expandedPx);
+    }
+
     public void RegisterConfiguredHotkeys()
     {
         var cfg = config.Current;
-        if (!config.Current.Policy.DisabledModules.Contains("capture", StringComparer.OrdinalIgnoreCase))
+        var disabled = cfg.Policy.DisabledModules;
+        var failed = new List<string>();
+
+        void Try(string slot, string label, string text)
         {
-            hotkeys.Register("capture", cfg.Capture.Hotkey);
+            // 空热键 = 用户主动解绑 (HotkeyService 会注销旧绑定), 不算失败
+            if (string.IsNullOrWhiteSpace(text)) return;
+            if (!hotkeys.Register(slot, text)) failed.Add(label);
         }
-        if (!config.Current.Policy.DisabledModules.Contains("annotate", StringComparer.OrdinalIgnoreCase))
+
+        if (!disabled.Contains("capture", StringComparer.OrdinalIgnoreCase))
         {
-            hotkeys.Register("annotate", cfg.Capture.AnnotateHotkey);
+            Try("capture", "截图", cfg.Capture.Hotkey);
         }
-        if (!config.Current.Policy.DisabledModules.Contains("longshot", StringComparer.OrdinalIgnoreCase))
+        if (!disabled.Contains("annotate", StringComparer.OrdinalIgnoreCase))
         {
-            hotkeys.Register("longshot", cfg.Capture.LongshotHotkey);
+            Try("annotate", "批注", cfg.Capture.AnnotateHotkey);
         }
-        hotkeys.Register("floatball", cfg.FloatBall.Hotkey);
-        hotkeys.Register("ime",
+        if (!disabled.Contains("longshot", StringComparer.OrdinalIgnoreCase))
+        {
+            Try("longshot", "长截图", cfg.Capture.LongshotHotkey);
+        }
+        Try("floatball", "悬浮球", cfg.FloatBall.Hotkey);
+        Try("ime", "输入法切换",
             string.IsNullOrWhiteSpace(cfg.Ime.Hotkey) ? "Ctrl+Shift+I" : cfg.Ime.Hotkey);
         // §3.1 呼出/隐藏侧栏热键 (空=不注册); 路由 WindowRouter 已有 sidebar-toggle 分支
-        if (!string.IsNullOrWhiteSpace(cfg.Display.SidebarHotkey))
+        Try("sidebar-toggle", "侧栏开关", cfg.Display.SidebarHotkey);
+
+        if (failed.Count > 0)
         {
-            hotkeys.Register("sidebar-toggle", cfg.Display.SidebarHotkey);
+            // 此前只在日志里记录, 用户改完热键点保存后完全不知道没生效
+            ToastService.Instance.Show(
+                $"热键未生效（可能被其他软件占用）：{string.Join("、", failed)}", "warn");
         }
     }
 
@@ -511,17 +541,36 @@ public sealed class WindowManager(
 
     public void ToggleSidebar()
     {
-        if (_sidebar is { } win)
+        if (_sidebar is not { } win) return;
+        // 收起为底角方块/触发条时, 再按"显示侧栏"应走 undock 完整恢复
+        if (_docked) { SetDocked(false); return; }
+
+        if (!win.IsVisible)
         {
-            if (!win.IsVisible)
+            win.Show();
+            win.WindowState = WindowState.Normal;
+            // 隐藏时已注销 AppBar (归还工作区), 重新挂接把工作区占位恢复
+            win.ApplyDisplayGeometry();
+            if (!appBar.IsRegistered && _attachInfo.Hwnd != 0)
             {
-                win.Show();
-                win.WindowState = WindowState.Normal;
+                ApplyDisplayWidths();
+                if (appBar.Attach(_attachInfo.Hwnd, _side, _attachInfo.RailPx, _attachInfo.ExpandedPx))
+                {
+                    win.Topmost = TopmostPolicy == "always";
+                }
+                else
+                {
+                    win.Topmost = true;
+                    StartTopmostKeeper(win);
+                }
             }
-            else
-            {
-                win.Hide();
-            }
+        }
+        else
+        {
+            // 必须先收起面板再注销: 否则隐藏再显示时面板仍处于展开态, 但窗口只剩 rail 宽
+            if (win.DataContext is ViewModels.SidebarViewModel vm && vm.PanelOpen) vm.ClosePanel();
+            appBar.Detach(); // 关键: Hide 不触发 Closed, 不注销会永久占用屏幕右缘工作区
+            win.Hide();
         }
     }
 
@@ -541,6 +590,17 @@ public sealed class WindowManager(
         {
             RegisterConfiguredHotkeys();   // 热键改动即时生效
             _sidebar?.ApplyTheme();        // 主题/强调色改动即时生效
+            // 轨宽/面板宽度即时应用; 停靠边与触发条形态涉及窗口重建, 明确告知需重启
+            _sidebar?.ApplyDisplayGeometry();
+            ApplyDisplayWidths();
+            var display = config.Current.Display;
+            var newSide = display.SidebarSide == SidebarSide.Left
+                ? AppBarEdge.Left : AppBarEdge.Right;
+            if (newSide != _side ||
+                !string.Equals(display.RailTrigger, _railTriggerAtCreate, StringComparison.OrdinalIgnoreCase))
+            {
+                ToastService.Instance.Show("侧栏位置/触发方式将在下次启动生效", "info");
+            }
         };
         _settings.Show();
     }

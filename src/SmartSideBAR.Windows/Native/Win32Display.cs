@@ -49,6 +49,15 @@ public static partial class Win32Display
         return (mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.W, mi.rcWork.H);
     }
 
+    /// <summary>点 (物理像素) 所在显示器的工作区; 悬浮球拖到副屏后按当前屏吸附/展开。</summary>
+    public static (int X, int Y, int W, int H) WorkAreaFromPoint(int x, int y)
+    {
+        var hMonitor = MonitorFromPoint(new NativePoint { x = x, y = y }, 2 /*MONITOR_DEFAULTTONEAREST*/);
+        var mi = new MONITORINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(hMonitor, ref mi)) return PrimaryWorkAreaPx();
+        return (mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.W, mi.rcWork.H);
+    }
+
     /// <summary>
     /// 按索引取第 n 块显示器的工作区(物理像素), 索引越界或查询失败时回退主屏。
     /// P1-5: 对应配置项 display.monitorIndex (借鉴 ClassIsland 的 WindowDockingMonitorIndex)。
