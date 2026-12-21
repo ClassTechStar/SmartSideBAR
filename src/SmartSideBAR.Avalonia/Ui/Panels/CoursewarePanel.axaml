@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SmartSideBAR.Avalonia.Ui.Panels.ViewModels"
+             x:Class="SmartSideBAR.Avalonia.Ui.Panels.CoursewarePanel"
+             x:DataType="vm:CoursewarePanelViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="avares://SmartSideBAR.Avalonia/Ui/Panels/PanelStyles.axaml"/>
+  </UserControl.Styles>
+  <StackPanel Spacing="12">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="section" Text="最近课件" VerticalAlignment="Center"
+                 Foreground="{DynamicResource MutedFg}"/>
+      <Button Grid.Column="1" Classes="flat" Content="刷新" Command="{Binding RefreshCommand}"/>
+    </Grid>
+
+    <StackPanel Spacing="8" Margin="0,26" IsVisible="{Binding IsEmpty}">
+      <TextBlock Classes="emptyTitle" Text="还没有课件"/>
+      <TextBlock Classes="emptyHint" Text="{Binding EmptyHint}"/>
+    </StackPanel>
+
+    <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding !IsEmpty}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="6"/>
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:CoursewareRow">
+          <Button Classes="linkRow" Command="{Binding $parent[UserControl].((vm:CoursewarePanelViewModel)DataContext).OpenCommand}"
+                  CommandParameter="{Binding Path}" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Stretch">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource BodyFg}"/>
+                <TextBlock Text="{Binding MetaText}" FontSize="11" Foreground="{DynamicResource MutedFg}"/>
+              </StackPanel>
+            </Grid>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

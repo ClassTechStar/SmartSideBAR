@@ -100,5 +100,11 @@ internal static class PanelCatalog
         Register(PanelKind.QuickSettings,
             new PanelDefinition("quickSettings", "快捷设置", "fluent:toggle", Order: 8),
             c => new QuickSettingsPanel(c.Services, c.Palette));
+        Register(PanelKind.Timer,
+            new PanelDefinition("timer", "课堂计时", "fluent:timer", Order: 9),
+            c => new TimerPanel(c.Services, c.Palette));
+        Register(PanelKind.Courseware,
+            new PanelDefinition("courseware", "课件", "fluent:folder", Order: 10),
+            c => new CoursewarePanel(c.Services, c.Palette));
     }
 }

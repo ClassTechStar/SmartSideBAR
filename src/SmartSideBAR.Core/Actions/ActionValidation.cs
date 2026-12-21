@@ -36,9 +36,9 @@ public static class ActionValidation
     public static bool IsReservedId(string? id) =>
         id is not null && ReservedPrefixes.Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
-    public static bool IsAllowedUrl(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
-        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    /// <summary>URL 方案白名单（G3）：默认 http/https + 厂商方案（icc/ms-screenclip/classisland）。</summary>
+    public static bool IsAllowedUrl(string? url, IEnumerable<string>? allowedSchemes = null) =>
+        UriSchemePolicy.IsAllowed(url, allowedSchemes);
 
     /// <summary>
     /// 路径必须落在用户目录或 ProgramData 内; 拒绝相对路径、UNC、`..` 逃逸。
@@ -92,7 +92,11 @@ public static class ActionValidation
         switch (command.Type?.Trim().ToLowerInvariant())
         {
             case ActionCommandTypes.OpenUrl:
-                if (!IsAllowedUrl(command.Url)) reason = $"URL 不在允许范围 (仅 http/https): {command.Url}";
+                if (!IsAllowedUrl(command.Url))
+                {
+                    var allow = UriSchemePolicy.Effective(null);
+                    reason = $"URL 不在允许范围 (允许方案: {string.Join("/", allow)}): {command.Url}";
+                }
                 break;
             case ActionCommandTypes.OpenPath:
                 if (!IsAllowedPath(command.Path, out _)) reason = $"路径越界或非法: {command.Path}";

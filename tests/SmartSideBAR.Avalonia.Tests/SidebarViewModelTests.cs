@@ -180,8 +180,8 @@ public sealed class SidebarViewModelTests : IDisposable
     {
         var vm = CreateVm();
 
-        // 输入法 + 截图组 4 + USB + 打印机 + 任务管理 + 链接 + 提醒 + 设置
-        Assert.Equal(11, vm.RailItems.Count);
+        // 输入法 + 截图组 4 + USB + 打印机 + 任务管理 + 链接 + 提醒 + 设置 + 课堂计时 + 课件
+        Assert.Equal(13, vm.RailItems.Count);
         Assert.Equal("中", vm.RailItems[0].Badge);
         Assert.All(vm.RailItems, item => Assert.NotNull(item.Command));
     }

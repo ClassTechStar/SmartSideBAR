@@ -29,6 +29,7 @@ public sealed record SidekickConfig
     public OobeState Oobe { get; init; } = new();
     public PolicyConfig Policy { get; init; } = new();
     public DiagnosticsConfig Diagnostics { get; init; } = new();
+    public TeachingConfig Teaching { get; init; } = new();
     /// <summary>
     /// 临时日程调整（借鉴 CW2 的 schedule overrides）: 暂停某天或改到某时刻, 跨天自动清理。
     /// </summary>
@@ -146,6 +147,14 @@ public static class DisplayNormalize
         double.IsFinite(v) ? Math.Min(max, Math.Max(min, v)) : fallback;
 }
 
+/// <summary>课件小部件配置（S4）。目录为空时默认桌面；扫描失败返回空。</summary>
+public sealed record TeachingConfig
+{
+    public string CoursewareDir { get; init; } = "";
+    public bool CoursewareEnabled { get; init; } = true;
+    public int CoursewareMaxCount { get; init; } = 12;
+}
+
 public sealed record DiagnosticsConfig
 {
     /// <summary>内存看门狗开关（借鉴 ClassIsland 的 MemoryWatchDogService）。</summary>
@@ -246,6 +255,11 @@ public enum SidebarSide { Left, Right }
 public sealed record PolicyConfig
 {
     public List<string> DisabledModules { get; init; } = [];
+    /// <summary>
+    /// URI 方案白名单（G3，策略层可增删）。空 = 使用内置默认：
+    /// http/https/icc/ms-screenclip/classisland。禁止 javascript/file/data。
+    /// </summary>
+    public List<string> AllowedUriSchemes { get; init; } = [];
 }
 
 // ---- 与 shared/types.ts 同构的值类型 ----

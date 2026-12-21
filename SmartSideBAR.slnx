@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/SmartSideBAR.Avalonia/SmartSideBAR.Avalonia.csproj" />
+    <Project Path="src/SmartSideBAR.Guardian/SmartSideBAR.Guardian.csproj" />
     <Project Path="src/SmartSideBAR.Core/SmartSideBAR.Core.csproj" />
     <Project Path="src/SmartSideBAR.Windows/SmartSideBAR.Windows.csproj" />
   </Folder>

@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SmartSideBAR.Avalonia.Ui.Panels.ViewModels"
+             x:Class="SmartSideBAR.Avalonia.Ui.Panels.TimerPanel"
+             x:DataType="vm:TimerPanelViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="avares://SmartSideBAR.Avalonia/Ui/Panels/PanelStyles.axaml"/>
+  </UserControl.Styles>
+  <StackPanel Spacing="12">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="课堂计时" FontSize="13" VerticalAlignment="Center"
+                 Foreground="{DynamicResource BodyFg}"/>
+      <Button Grid.Column="1" Classes="flat" Content="独立窗口" Click="OpenWindow_Click"/>
+    </Grid>
+
+    <Border Classes="card" Padding="16">
+      <StackPanel Spacing="10" HorizontalAlignment="Stretch">
+        <TextBlock Text="{Binding TimeText}" FontSize="48" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" Foreground="{DynamicResource BodyFg}"/>
+        <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="6"
+                     Foreground="{DynamicResource AccentFg}"/>
+        <TextBlock Text="{Binding StateText}" Classes="hint" HorizontalAlignment="Center"/>
+      </StackPanel>
+    </Border>
+
+    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+      <Button Classes="flat primary" Content="{Binding StartPauseLabel}"
+              Command="{Binding StartPauseCommand}"/>
+      <Button Classes="flat" Content="重置" Command="{Binding ResetCommand}"/>
+    </StackPanel>
+
+    <TextBlock Classes="section" Text="预设时长"/>
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button Classes="flat" Content="1 分" Command="{Binding PresetCommand}" CommandParameter="60"/>
+      <Button Classes="flat" Content="3 分" Command="{Binding PresetCommand}" CommandParameter="180"/>
+      <Button Classes="flat" Content="5 分" Command="{Binding PresetCommand}" CommandParameter="300"/>
+      <Button Classes="flat" Content="10 分" Command="{Binding PresetCommand}" CommandParameter="600"/>
+    </StackPanel>
+
+    <TextBlock Classes="section" Text="模式"/>
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button Classes="flat" Content="倒计时" Command="{Binding ModeCommand}" CommandParameter="countdown"/>
+      <Button Classes="flat" Content="正计时" Command="{Binding ModeCommand}" CommandParameter="countup"/>
+    </StackPanel>
+
+    <TextBlock Classes="hint"
+               Text="面板收起不影响计时；到点会弹出通知并留档到通知中心。"/>
+  </StackPanel>
+</UserControl>

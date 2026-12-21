@@ -1,0 +1,14 @@
+{
+  "limit": 400,
+  "files": {
+    "src/SmartSideBAR.Avalonia/WindowManager.cs": 661,
+    "src/SmartSideBAR.Core/Configuration/ConfigService.cs": 657,
+    "src/SmartSideBAR.Windows/Recording/GraphicsCaptureRecorder.cs": 633,
+    "src/SmartSideBAR.Avalonia/Ui/Ink/InkCanvas.cs": 618,
+    "src/SmartSideBAR.Avalonia/Views/SidebarWindow.axaml.cs": 603,
+    "src/SmartSideBAR.Avalonia/Ui/FloatBallWindow.cs": 588,
+    "src/SmartSideBAR.Avalonia/Ui/M3.cs": 430,
+    "src/SmartSideBAR.Windows/Devices/UsbDeviceWatcher.cs": 424,
+    "src/SmartSideBAR.Core/Design/DesignTokens.cs": 405
+  }
+}

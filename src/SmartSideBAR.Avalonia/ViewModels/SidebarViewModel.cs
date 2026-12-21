@@ -78,6 +78,8 @@ public sealed class SidebarViewModel : INotifyPropertyChanged
         PanelKind.TaskMgr => "任务管理",
         PanelKind.Settings => "设置",
         PanelKind.QuickSettings => "快捷设置",
+        PanelKind.Timer => "课堂计时",
+        PanelKind.Courseware => "课件",
         _ => "",
     };
 
@@ -199,7 +201,15 @@ public sealed class SidebarViewModel : INotifyPropertyChanged
     {
         try
         {
-            _services.Shell.OpenExternal(new Uri(link.Url));
+            // G3: URI 方案白名单（默认 http/https/icc/ms-screenclip/classisland，策略层可增删）
+            var allowed = _services.Config.Current.Policy.AllowedUriSchemes;
+            var check = SmartSideBAR.Core.Actions.UriSchemePolicy.Validate(link.Url, allowed);
+            if (!check.Ok || check.Uri is null)
+            {
+                ToastService.Instance.Show($"无法打开链接「{link.Name}」: {check.Message}", "error");
+                return;
+            }
+            _services.Shell.OpenExternal(check.Uri);
         }
         catch (Exception ex)
         {
@@ -275,6 +285,8 @@ public sealed class SidebarViewModel : INotifyPropertyChanged
         if (On("taskmgr")) items.Add(NewItem("taskmgr", PanelKind.TaskMgr, "任务管理器"));
         if (On("links")) items.Add(NewItem("link", PanelKind.Links, "快捷链接"));
         if (On("bell")) items.Add(NewItem("bell", PanelKind.Reminder, "提醒与通知"));
+        if (On("timer")) items.Add(NewItem("timer", PanelKind.Timer, "课堂计时"));
+        if (On("courseware")) items.Add(NewItem("courseware", PanelKind.Courseware, "课件"));
         if (On("settings")) items.Add(NewItem("settings", PanelKind.QuickSettings, "快捷设置"));
 
         // rail.order 持久化顺序（长按重排序写入）；未登记的保持内置相对顺序。

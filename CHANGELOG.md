@@ -5,6 +5,25 @@
 
 ## [Unreleased]
 
+### 深度优化（S0/S1/S3/S4/S5）
+- **S0 工程卫生**：新增 `AGENTS.md`（栈/纪律/入口/门禁）；`scripts/verify_file_size.py`
+  + `file-size-baseline.json` 单文件 400 行棘轮（9 个存量基线只缩不涨，CI 接入）；
+  新文件超 400 行门禁红
+- **S1 课堂计时**：`Core/Timers/ClassroomTimer`（倒计时/正计时、暂停恢复、到点只触发一次）；
+  共享 `TimerHost` + `TimerPanel`（1/3/5/10 分预设、模式切换、独立窗口）+ 置顶大字 `TimerWindow`；
+  rail 新增「课堂计时」模块；到点弹 Toast 并留档通知中心
+- **S3 URI 方案白名单**：新增 `Core/Actions/UriSchemePolicy`（默认
+  `http/https/icc/ms-screenclip/classisland`，策略层 `policy.allowedUriSchemes` 可增删）；
+  `IsAllowedUrl` 与 `SidebarViewModel.OpenLink` 接白名单，拒绝 `javascript:/file:/data:` 并给
+  `code/message/hint` 三段式提示
+- **S4 课件小部件**：`Core/Teaching/CoursewareScanner`（扩展名过滤、修改时间倒序、上限截断）；
+  `TeachingConfig`（目录/开关/上限）；rail 新增「课件」模块与 `CoursewarePanel`，一键默认程序打开
+- **S5 外部看门狗**：`Core/Diagnostics/GuardianPolicy`（正常退出不拉起、5s 延迟、
+  1 小时最多 3 次、第 2 次 `SSB_SAFE_MODE=1` 安全模式）；新增 `SmartSideBAR.Guardian` 控制台项目
+- 测试新增 26 项（Core 21 / Avalonia 1 / rail 计数 2 / 其他），
+  总计 614 项全绿
+
+
 ### 缺陷修复
 - **悬浮球固定左上角**：旧配置把「未设置位置」写成 `(0,0)`，恢复时被当成合法偏移。
   新增 `floatBall.placed` 标记，只有用户拖动过才信任 `x/y`；未摆放一律回默认位（右侧 62% 高度），

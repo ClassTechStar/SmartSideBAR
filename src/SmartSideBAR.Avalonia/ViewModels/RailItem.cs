@@ -18,6 +18,8 @@ public enum PanelKind
     TaskMgr,
     Settings,
     QuickSettings,
+    Timer,
+    Courseware,
 }
 
 public sealed class RailItem : INotifyPropertyChanged

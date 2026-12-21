@@ -64,7 +64,7 @@
 |---|---|---|---|
 | T1 | **配置文件被篡改**（链接指向恶意 URL、提醒被清空、功能被关） | 🟡 | 写入走 `ConfigService.Set` 白名单 + 三层合并；用户层落盘改为 `tmp + fsync + rename` 并保留 `.bak`。**策略层（ProgramData）双重校验**：属主必须是 Administrators/SYSTEM，且 ACL 中除管理员/系统/受信任安装器外不得有写入/删除/改权限/改属主权限；ACL 读取失败按不可信处理（fail-closed），整层降级并记 warning。安装器已用 `icacls` 去继承并只给 Users 只读。剩余风险：磁盘 JSON 仍无签名，管理员可改，属 ⚪。 |
 | T2 | **策略层被滥用**（ProgramData 下发的键被锁定、UI 置灰） | ✅ | `ConfigSubscription.Lock("policy.")` + `IsLocked` 拒绝用户写；UI 控件置灰；`PolicyTrustEvaluator` 拒绝"非管理员属主"或"普通用户可写"的策略层，异常时 fail-closed。剩余风险：拥有管理员权限者本就可改 ProgramData，属 ⚪。 |
-| T3 | **链接面板跳转任意程序**（配置 `links[].url` 可为 `*.exe`/脚本） | 🟡 | `OpenLink` 走 ShellExecute，仅按 `http/https` 开浏览器、其余按文件打开；**未做白名单/扩展名限制**，配置若被篡改（见 T1）可启动任意本地程序。缓解：仅教师可配置，默认链接均为官方站点。 |
+| T3 | **链接面板跳转任意程序**（配置 `links[].url` 可为 `*.exe`/脚本） | 🟡 | 已加 **URI 方案白名单**（`UriSchemePolicy`：默认 `http/https/icc/ms-screenclip/classisland`，策略层可增删）；`OpenLink` 打开前校验，拒绝 `javascript:/file:/data:/vbscript:`。剩余风险：策略被篡改可放宽（见 T1）；默认方案中的 `ms-screenclip:/classisland:` 会调起系统/厂商程序，属受控本地 URI。 |
 | T4 | **更新包被替换或走错源** | 🟡 | 已缓解：`UpdateService` 校验 `SHA256SUMS.txt` 逐项哈希，并区分 `HashTrusted` 信任通道（仅 GitHub 直连 / Gitee 自有源可作为哈希来源），镜像代理只传包不传哈希。剩余风险：无代码签名（见 T9），"发布账号被盗 + 同时改哈希"仍不可证。 |
 | T5 | **模拟输入被滥用**（热键/IME 切换/模拟按键） | 🟡 | 输入能力仅在用户热键或面板点击后触发，无后台自动注入；**未做输入目标校验**。属 ⚪ 的部分：被其他进程调用本进程注入能力不在范围。 |
 | T6 | **USB/打印机设备信息暴露** | ✅ | 仅枚举可移动设备卷标/容量与打印机接线状态用于提醒展示，不落盘不上传。 |
@@ -86,3 +86,4 @@
 | 2026-11-13 | 配置 null 写入不再 NRE（`ExpandPath` 空值兜底）；通知历史新增 7 天时间窗口回收；设置保存改为 `SetIfChanged` 减少落盘 | 借鉴 SidebarDiagnostics；T1/T7 的行为变化，无新增攻击面 |
 | 2026-11-22 | 配置新增 `.bak` 备份与损坏回滚（T1 缓解）；更新检查支持环境变量代理（T4 相关，仍需签名校验） | 借鉴 Flow.Launcher |
 | 2026-12-06 | T1/T2：策略层属主校验 + 不受信降级；配置写入改 fsync。T4：SHA256SUMS + 信任通道已落地，文档与代码对齐（v1.8.0 修补方案 P0-A/P2-D/P2-E） | 修补方案审计 |
+| 2026-12-22 | T3 加 URI 方案白名单（`policy.allowedUriSchemes`）；新增外部看门狗（限次/安全模式/正常退出不拉起）；课堂计时与课件面板仅本地数据，无新增外连 | 深度优化方案 S0/S1/S3/S4/S5 |
