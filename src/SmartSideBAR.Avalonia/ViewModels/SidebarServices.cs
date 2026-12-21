@@ -26,4 +26,6 @@ public sealed record SidebarServices(
     ISoundService Sound,
     LinksService Links,
     LessonStatsService Stats,
-    Action<string> Dispatch);
+    Action<string> Dispatch,
+    SmartSideBAR.Windows.Presentation.IPresentationService Presentation,
+    SmartSideBAR.Windows.Shell.IPinnedItemLauncher Launcher);

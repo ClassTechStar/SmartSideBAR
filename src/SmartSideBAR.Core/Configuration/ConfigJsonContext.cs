@@ -38,4 +38,9 @@ namespace SmartSideBAR.Core.Configuration;
 [JsonSerializable(typeof(AutomationRuleConfig))]
 [JsonSerializable(typeof(AutomationRuleConfig[]))]
 [JsonSerializable(typeof(List<AutomationConditionConfig>))]
+// 第二轮优化（方案 §5/§7）: 放映配置与固定项集合（ConfigService.Set<T> 需登记类型）
+[JsonSerializable(typeof(PresentationConfig))]
+[JsonSerializable(typeof(SmartSideBAR.Core.Actions.PinnedItemDefinition))]
+[JsonSerializable(typeof(List<SmartSideBAR.Core.Actions.PinnedItemDefinition>))]
+[JsonSerializable(typeof(SmartSideBAR.Core.Actions.PinnedItemDefinition[]))]
 public sealed partial class ConfigJsonContext : JsonSerializerContext;

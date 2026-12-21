@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using SmartSideBAR.Avalonia.Ui;
 using SmartSideBAR.Core.Configuration;
 using SmartSideBAR.Core.Messaging;
+using SmartSideBAR.Core.Overlay;
 using SmartSideBAR.Core.Telemetry;
 using SmartSideBAR.Windows.Capture;
 using SmartSideBAR.Windows.Input;
@@ -24,6 +25,25 @@ internal sealed class WindowRouter(
     IEventBus bus,
     ILogger<WindowManager> log)
 {
+    /// <summary>聚光 / 放大镜覆盖层（方案 §6）。region 传空 → 屏幕中央默认光孔。</summary>
+    private void ShowSpotlight(bool magnify)
+    {
+        var cfg = config.Current.Spotlight;
+        if (!cfg.Enabled)
+        {
+            ToastService.Instance.Show("聚光与放大已在设置中关闭", "warn");
+            return;
+        }
+        var mode = magnify ? SpotlightMode.Magnify : SpotlightMode.Dim;
+        new SpotlightWindow(
+            capture,
+            mode,
+            new SpotlightRegion(0, 0, 0, 0),
+            cfg.DimAlpha,
+            cfg.TransparentMode,
+            cfg.MagnifyFactor).Show();
+    }
+
     /// <summary>动作总路由: rail 按钮 / 悬浮球 / 热键 / 托盘共用。</summary>
     public void Dispatch(string action)
     {
@@ -44,6 +64,10 @@ internal sealed class WindowRouter(
 
                 case "miniboard":
                     host.ShowMiniBoard();
+                    break;
+
+                case "spotlight" or "spotlight-magnify":
+                    ShowSpotlight(action == "spotlight-magnify");
                     break;
 
                 case "longshot" or "longshot-hotkey":

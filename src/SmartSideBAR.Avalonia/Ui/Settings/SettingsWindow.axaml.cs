@@ -17,6 +17,7 @@ namespace SmartSideBAR.Avalonia.Ui.Settings;
 public sealed partial class SettingsWindow : Window, ISettingsHost
 {
     private readonly ConfigService _config;
+    private readonly Palette _palette;
     private readonly AutomationPage _automationPage = new();
     private readonly Control[] _pageViews;
 
@@ -26,6 +27,7 @@ public sealed partial class SettingsWindow : Window, ISettingsHost
         _config = config;
 
         var palette = AppTheme.ForSettings(config.Current.Appearance);
+        _palette = palette;
         RequestedThemeVariant = palette.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
         Background = new SolidColorBrush(palette.Inset);
         ThemeResources.Apply(Resources, palette);
@@ -80,6 +82,44 @@ public sealed partial class SettingsWindow : Window, ISettingsHost
     }
 
     public SettingsWindowViewModel Vm { get; }
+
+    /// <summary>设置锁未解锁时暂存的原内容（解锁后恢复）。</summary>
+    private object? _lockedContent;
+
+    /// <summary>课堂设置锁（方案 §8）：未解锁时先弹 PIN 窗，内容先藏起来。</summary>
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        if (!SettingsLockHost.IsLocked(_config.Current)) return;
+        _lockedContent = Content;
+        Content = new Border
+        {
+            Background = new SolidColorBrush(_palette.Inset),
+            Child = new TextBlock
+            {
+                Text = "设置已锁定，请输入课堂 PIN 后继续。",
+                FontSize = 13,
+                Foreground = new SolidColorBrush(_palette.Muted),
+                HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center,
+            },
+        };
+        _ = PromptUnlockAsync();
+    }
+
+    private async Task PromptUnlockAsync()
+    {
+        try
+        {
+            var unlocked = await PinPromptWindow.PromptAsync(SettingsLockHost.Service, _config, this);
+            if (unlocked && _lockedContent is not null) Content = _lockedContent;
+            else Close();
+        }
+        catch (Exception)
+        {
+            Close();
+        }
+    }
 
     private void SyncPage()
     {

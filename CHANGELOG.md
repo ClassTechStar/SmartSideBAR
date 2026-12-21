@@ -5,6 +5,55 @@
 
 ## [Unreleased]
 
+### 深度优化第二轮（S7–S12：放映控制 / 聚光 / 固定程序 / 设置锁 / 拖放 / 协议）
+- **S7 放映模式（P0，本轮核心）**：新增 `Core/Presentation/`（`PageTurnGate` 翻页令牌桶、
+  `PresentationCapabilities` 能力集与降级、`PresentationMonitor` 状态机
+  Idle→SlideshowDetected→ControllerReady→Ended、`IPresentationController` 窄接口、
+  `ThumbnailCache` 本地缓存）；新增 `Windows/Office/`（`RunningObjectTable` 遍历 ROT 取运行实例、
+  `OfficePresentationController` late-binding COM 控制器、`OfficeThumbnailExporter` 导出缩略图、
+  `OfficeKeyInjector` 投递黑屏/白屏按键）与 `Windows/Presentation/PresentationService`
+  （探测→状态机→控制器→令牌桶一条链）。新增 rail 模块「放映控制」与 `PresentationPanel`
+  （首页/上一页/下一页/末页/黑屏/白屏 + 缩略图网格跳页，缩略图按批渲染）
+- **S7 能力探测降级**：COM 调用连续失败 3 次自动降级为「仅翻页」；失败一律转成
+  「现象 / 原因 / 建议」三段式提示，不把 COM 异常抛到 UI
+- **S7 放映工作区**：检测到放映 → 通知中心留档 + 自动切到「放映」工作区（策略可关）；
+  键盘路由（PgUp/PgDn/空格/←/→）走低级键盘钩子，**仅在放映窗口拥有焦点时接管**，其余透传
+- **S9 聚光 / 放大镜**：新增 `Core/Overlay/`（`SpotlightGeometry` 四带遮罩几何、
+  `FocusGuidePlan` 焦点引导计划）与 `Ui/SpotlightWindow.cs` 覆盖层（区域外压暗 #C000000、
+  透明聚光只描边、放大镜重抓中心小块放大）；「截图与批注」面板新增「聚光」「放大镜」磁贴
+- **S10 固定程序与媒体**：新增 `Core/Actions/PinnedItemPolicy`（路径白名单复用
+  `ActionValidation.IsAllowedPath`、脚本类扩展名拒绝、`.lnk` 必须先解析真实目标再校验）；
+  新增 `Windows/Shell/PinnedItemLauncher`（COM 解析快捷方式 + 工作目录启动）；新增 rail 模块
+  「固定」与 `PinnedPanel`（打开 / 移除）
+- **S10 课堂设置锁**：新增 `Core/Security/`（`PinCredential` PBKDF2-HMAC-SHA256 10 万次，
+  自描述哈希串存盐+迭代次数，固定时间比较；`PinLockPolicy` 连续 5 次失败锁 60 秒、
+  解锁后 10 分钟无操作回落锁定；`PinStore` 独立文件 `settings-lock.json`，原子落盘，
+  **不写明文、不进 config.json**）；设置窗打开前校验，失败弹 PIN 窗；管理员策略可强制启用
+- **S11 拖放启动**：新增 `Core/Actions/DragDropRouter`（文件负载优先于长按排序、
+  可执行类扩展名拒绝、超 2GB 拒绝、扩展名白名单、**拒绝原因不回显文件路径**）；
+  rail 图标成为拖放目标（`SidebarWindow.DragDrop.cs`，用 Avalonia 11.3 的
+  `DataTransfer`/`DataFormat.File` 新 API）
+- **S12 国际化**：新增 `Core/Localization/`（`UiStrings` + 三语键表，zh-CN / zh-TW / en），
+  键集合与占位符一致性由测试保证
+- **S12 协议与性能**：新增 `smartsidebar://` 幂等注册（HKCU，只接受
+  `toggle/timer/annotate/collapse` 动作 ID 与白名单参数）；新增 `Core/Diagnostics/StartupTimeline`
+  冷启动分步计时（慢于 1 秒的步骤显式列出）
+- **§12 协作**：新增子树知识库 `src/*/AGENTS.md` ×3、兼容矩阵 `README.compat.md`、
+  本轮执行清单 `docs/plans/optimization-round2-checklist.md`
+- 测试新增 131 个用例方法（`[Fact]`/`[Theory]` 属性 496 → 627；Theory 展开后共 778 项全绿：Core 589 / Windows 34 / Avalonia 155）
+- **收尾修正（自查发现）**：
+  - 放映检测不再把 PowerPoint 的**编辑窗口**（`PPTFrameClass`）误判成「正在放映」——
+    只按进程名兜底会让「打开着的 PowerPoint」触发放映工作区；新增 `PPTFrameClass` 反向名单与回归测试；
+    另外 COM 说「没有放映会话」时按「没有放映」处理，不让状态机停在半路
+  - 缩略图缓存改为**按演示文稿隔离**（缓存键取 COM 的文档完整路径），不同文档不再共用一份缓存
+  - 缩略图生成（COM 导出 + 文件 IO + PNG 编码）移出 UI 线程，后台出图后回 UI 线程建位图；
+    COM 访问加锁串行化，避免与翻页并发
+  - 放映键盘路由在 **UI 线程**安装（低级钩子的回调只在安装它的线程触发，该线程必须泵消息）
+  - 聚光/放大镜底图只抓一次（原来每次拖动重抓整屏）+ 拖动重绘限 30fps
+  - `presentation.thumbnailWidthPx/HeightPx`、`security.pbkdf2Iterations` 从死键接成实键；
+    `display.autoCollapseFor` 接上运行时（`AutoCollapseWatcher`）
+  - 新界面（PIN 弹窗 / 聚光描边）改用设计令牌语义色，不再写死十六进制
+
 ### 深度优化（S0/S1/S3/S4/S5）
 - **S0 工程卫生**：新增 `AGENTS.md`（栈/纪律/入口/门禁）；`scripts/verify_file_size.py`
   + `file-size-baseline.json` 单文件 400 行棘轮（9 个存量基线只缩不涨，CI 接入）；

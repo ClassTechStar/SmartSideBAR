@@ -171,7 +171,9 @@ public sealed class SidebarViewModelTests : IDisposable
             new FakeRecorder(), new FakeSound(),
             new LinksService(_config),
             new LessonStatsService(_bus, _dir),
-            action => _dispatched.Add(action));
+            action => _dispatched.Add(action),
+            new FakePresentationService(),
+            new FakePinnedItemLauncher());
         return new SidebarViewModel(services, _config.Current.Links);
     }
 
@@ -181,7 +183,8 @@ public sealed class SidebarViewModelTests : IDisposable
         var vm = CreateVm();
 
         // 输入法 + 截图组 4 + USB + 打印机 + 任务管理 + 链接 + 提醒 + 设置 + 课堂计时 + 课件
-        Assert.Equal(13, vm.RailItems.Count);
+        // + 放映控制 + 固定（方案 §5 / §7 新增两个 rail 模块）
+        Assert.Equal(15, vm.RailItems.Count);
         Assert.Equal("中", vm.RailItems[0].Badge);
         Assert.All(vm.RailItems, item => Assert.NotNull(item.Command));
     }

@@ -1,7 +1,7 @@
 {
   "limit": 400,
   "files": {
-    "src/SmartSideBAR.Avalonia/WindowManager.cs": 661,
+    "src/SmartSideBAR.Avalonia/WindowManager.cs": 628,
     "src/SmartSideBAR.Core/Configuration/ConfigService.cs": 657,
     "src/SmartSideBAR.Windows/Recording/GraphicsCaptureRecorder.cs": 633,
     "src/SmartSideBAR.Avalonia/Ui/Ink/InkCanvas.cs": 618,

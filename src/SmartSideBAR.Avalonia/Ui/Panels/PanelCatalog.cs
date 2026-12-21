@@ -106,5 +106,12 @@ internal static class PanelCatalog
         Register(PanelKind.Courseware,
             new PanelDefinition("courseware", "课件", "fluent:folder", Order: 10),
             c => new CoursewarePanel(c.Services, c.Palette));
+        // 放映模式（方案 §5）与固定程序（方案 §7）
+        Register(PanelKind.Presentation,
+            new PanelDefinition("presentation", "放映控制", "fluent:presentation", Order: 11),
+            c => new PresentationPanel(c.Services, c.Palette));
+        Register(PanelKind.Pinned,
+            new PanelDefinition("pinned", "固定", "fluent:pin", Order: 12),
+            c => new PinnedPanel(c.Services, c.Palette));
     }
 }

@@ -22,6 +22,8 @@ using SmartSideBAR.Windows.Input;
 using SmartSideBAR.Windows.Native;
 using SmartSideBAR.Windows.Recording;
 using SmartSideBAR.Windows.Shell;
+using SmartSideBAR.Windows.Presentation;
+using SmartSideBAR.Core.Presentation;
 
 namespace SmartSideBAR.Avalonia;
 
@@ -78,6 +80,29 @@ internal static class Program
         services.AddSingleton<ILongshotService>(sp => ActivatorUtilities.CreateInstance<LongshotService>(sp));
         services.AddSingleton<IRecorderApi>(sp => ActivatorUtilities.CreateInstance<GraphicsCaptureRecorder>(sp));
         services.AddSingleton<IDiagnosticsService, DiagnosticsService>();
+        // 课堂设置锁（方案 §8）: PIN 校验 + 限速 + 空闲回落锁定
+        services.AddSingleton<SmartSideBAR.Avalonia.Ui.Settings.SettingsLockService>(sp =>
+        {
+            var security = sp.GetRequiredService<ConfigService>().Current.Security;
+            return new SmartSideBAR.Avalonia.Ui.Settings.SettingsLockService(
+                new SmartSideBAR.Core.Security.PinStore(null, security.Pbkdf2Iterations));
+        });
+        // smartsidebar:// 协议注册（方案 §12.5）: HKCU 幂等注册
+        services.AddSingleton<IUrlProtocolRegistrar, UrlProtocolRegistrar>();
+        // 固定程序启动器（方案 §7）: .lnk 解析 + 路径白名单 + 工作目录
+        services.AddSingleton<IPinnedItemLauncher, PinnedItemLauncher>();
+        // 放映服务（方案 §5）: 探测放映窗口 → COM 控制器 → 令牌桶限流
+        services.AddSingleton<IPresentationService>(sp =>
+        {
+            var cfg = sp.GetRequiredService<ConfigService>().Current.Presentation;
+            return new PresentationService(
+                processNames: cfg.ProcessNames,
+                windowClasses: cfg.WindowClasses,
+                pageTurnCooldownMs: cfg.PageTurnCooldownMs,
+                thumbnailWidthPx: cfg.ThumbnailWidthPx,
+                thumbnailHeightPx: cfg.ThumbnailHeightPx,
+                log: sp.GetService<ILogger<PresentationService>>());
+        });
         // 竞赛包: 课堂统计 (EventBus 埋点 → stats.json → 成果包)。缺失 = WindowManager
         // 无法解析, 启动即崩 —— 此前注册被后续迭代覆盖丢失 (第三路审计 P0)
         services.AddSingleton<LessonStatsService>(sp => new LessonStatsService(
@@ -99,7 +124,8 @@ internal static class Program
 
         // 与 v1.2.0 main.ts bootstrap 顺序同构: 配置迁移 → 日志 → 服务 → 窗口
         var config = sp.GetRequiredService<ConfigService>();
-        config.Load();
+        // 冷启动分步计时（方案 §11）: 配置 → 策略 → 窗口 → 钩子 → 放映探测 → 更新检查
+        using (StartupTimelineHost.Timeline.Begin(StartupStage.Config)) config.Load();
         var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Bootstrap");
         log.LogInformation(
             "SmartSideBAR (Avalonia Wave B) 启动 — config v{Version}, 侧栏 {Side} 侧, 链接 {Links} 条, 提醒 {Reminders} 条",
@@ -125,6 +151,53 @@ internal static class Program
         // 第二次启动时唤醒已有实例：提示 + 展开侧栏
         var manager = sp.GetRequiredService<WindowManager>();
         SingleInstance.Listen(manager.NotifyAlreadyRunning);
+
+        // 放映模式（方案 §5.1）：检测到放映 → 通知中心留档 + 自动切到「放映」工作区。
+        // 事件来自后台探测线程，必须切回 UI 线程再动 UI。
+        var presentation = sp.GetRequiredService<IPresentationService>();
+        presentation.StateChanged += state =>
+        {
+            if (state != PresentationState.ControllerReady) return;
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var cfg = config.Current.Presentation;
+                if (cfg.AutoSwitchWorkspace && config.Current.Workspace.Current != cfg.WorkspaceName)
+                {
+                    manager.Dispatch("workspace:" + cfg.WorkspaceName);
+                }
+                ToastService.Instance.Show("检测到放映，已切换到放映工作区", "info");
+                NotificationCenter.Instance.Push("检测到放映，已切换到放映工作区", "info");
+            });
+        };
+        if (config.Current.Presentation.Enabled) presentation.Start();
+
+        // 放映键盘路由（方案 §5.5）: 低级钩子必须在有消息泵的 UI 线程安装, 故放 UI 层
+        var keyboardRouter = new PresentationKeyboardRouter(
+            presentation,
+            new SmartSideBAR.Windows.Input.PresentationKeyboardHook(),
+            config.Current.Presentation.KeyboardNavigation);
+
+        // 指定窗口自动收起（方案 §12.3）: 名单里的进程在前台时侧栏收起
+        var autoCollapseWatcher = new AutoCollapseWatcher(config, collapsed => manager.SetDocked(collapsed));
+        autoCollapseWatcher.Start();
+
+        // 设置锁服务写进静态宿主（设置窗由 WindowManager 直接 new 构造, 走宿主取同一实例）
+        SmartSideBAR.Avalonia.Ui.Settings.SettingsLockHost.Use(
+            sp.GetRequiredService<SmartSideBAR.Avalonia.Ui.Settings.SettingsLockService>());
+
+        // smartsidebar:// 协议注册（方案 §12.5）: 失败不阻断启动, 只记日志
+        try
+        {
+            var registrar = sp.GetRequiredService<IUrlProtocolRegistrar>();
+            if (registrar.EnsureRegistered(out var protocolReason))
+                log.LogInformation("[Startup] smartsidebar:// 协议已就绪");
+            else
+                log.LogWarning("[Startup] smartsidebar:// 协议注册失败: {Reason}", protocolReason);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "[Startup] smartsidebar:// 协议注册异常");
+        }
 
         // P2-6: 主循环退出后释放回环探测端口，保证下次能正常启动
         AppDomain.CurrentDomain.ProcessExit += (_, _) => SingleInstance.ReleaseProbe();

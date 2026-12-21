@@ -66,7 +66,36 @@ test(core): …
 | 通知 | `ToastService` / `NotificationCenter` |
 | 威胁模型 | `THREAT_MODEL.md`（活文档：同提交更新） |
 
+## WHERE TO LOOK（第二轮新增模块）
+
+> 子树细节见 `src/SmartSideBAR.Windows/AGENTS.md`、`src/SmartSideBAR.Avalonia/AGENTS.md`、
+> `src/SmartSideBAR.Guardian/AGENTS.md`。
+
+| 任务 | 去哪 |
+|---|---|
+| 翻页限流 / 放映状态机 | `Core/Presentation/PageTurnGate.cs`、`PresentationMonitor.cs` |
+| 放映能力集与降级 | `Core/Presentation/PresentationCapabilities.cs` |
+| Office / WPS COM 适配 | `Windows/Office/OfficePresentationController.cs`、`RunningObjectTable.cs` |
+| 放映探测与编排 | `Windows/Presentation/PresentationService.cs`、`PresentationWindowDetector.cs` |
+| 聚光 / 放大镜几何 | `Core/Overlay/SpotlightGeometry.cs`、`FocusGuidePlan.cs` |
+| 聚光 / 放大镜界面 | `Avalonia/Ui/SpotlightWindow.cs`（入口：截图与批注面板磁贴） |
+| 固定程序校验 / 启动 | `Core/Actions/PinnedItemPolicy.cs`、`Windows/Shell/PinnedItemLauncher.cs` |
+| 课堂 PIN 与锁定策略 | `Core/Security/PinCredential.cs`、`PinLockPolicy.cs`、`PinStore.cs` |
+| 设置锁界面 | `Avalonia/Ui/Settings/PinPromptWindow.cs`、`SettingsLockService.cs` |
+| 拖放路由 / rail 落点 | `Core/Actions/DragDropRouter.cs`、`Avalonia/Views/SidebarWindow.DragDrop.cs` |
+| 界面多语言 | `Core/Localization/UiStrings.cs`、`StringTable.cs` |
+| 冷启动计时 | `Core/Diagnostics/StartupTimeline.cs`、`Avalonia/Diagnostics/StartupTimelineHost.cs` |
+| 协议注册 | `Core/Actions/SmartSidebarUriPolicy.cs`、`Windows/Shell/UrlProtocolRegistrar.cs` |
+| 本轮执行清单 | `docs/plans/optimization-round2-checklist.md` |
+| 兼容矩阵 | `README.compat.md` |
+
 ## 待确认
 
 - 新增外部看门狗（guardian）与安装器的协同方式见 `docs/plans/` 对应条目；
   未确认前不修改 `installer/` 打包流程。
+- **放映控制的真机验证**：PowerPoint / WPS 的 COM 行为、黑屏白屏的按键投递、缩略图导出
+  均需在真实演示软件上验证，验证前不得在文档里写「已验证」（见 `README.compat.md`）。
+- **永中演示软件的进程名 / 放映窗口类名**尚未在真机确认，暂不支持；确认后补
+  `presentation.processNames` / `presentation.windowClasses` 即可，无需改代码。
+- **WPS 独立 bridge 进程**（方案 §12.2）本轮未做：需要新增可执行文件与发布物编排，
+  确认打包流程后再做。

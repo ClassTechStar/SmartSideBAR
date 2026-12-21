@@ -29,6 +29,7 @@ public static class ActionValidation
         "ime", "taskmgr", "settings",
         "sidebar", "floatball", "sidebar-toggle", "dock",
         "reminder", "usb", "printer", "miniboard",
+        "spotlight", "spotlight-magnify",
     };
 
     public static bool IsValidId(string? id) => !string.IsNullOrWhiteSpace(id) && IdPattern.IsMatch(id);

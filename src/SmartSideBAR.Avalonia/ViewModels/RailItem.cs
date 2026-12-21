@@ -20,6 +20,8 @@ public enum PanelKind
     QuickSettings,
     Timer,
     Courseware,
+    Presentation,
+    Pinned,
 }
 
 public sealed class RailItem : INotifyPropertyChanged

@@ -80,6 +80,16 @@
     <Setter Property="MaxWidth" Value="260"/>
     <Setter Property="HorizontalAlignment" Value="Center"/>
   </Style>
+  <Style Selector="Border.thumb">
+    <Setter Property="BorderBrush" Value="{DynamicResource DividerFg}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource PanelSmallRadius}"/>
+    <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+  </Style>
+  <Style Selector="Border.thumb.current">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentFg}"/>
+    <Setter Property="BorderThickness" Value="2"/>
+  </Style>
   <Style Selector="Button.linkRow">
     <Setter Property="Padding" Value="10,8"/>
     <Setter Property="Background" Value="Transparent"/>

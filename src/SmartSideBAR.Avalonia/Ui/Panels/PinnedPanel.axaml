@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SmartSideBAR.Avalonia.Ui.Panels.ViewModels"
+             x:Class="SmartSideBAR.Avalonia.Ui.Panels.PinnedPanel"
+             x:DataType="vm:PinnedPanelViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="avares://SmartSideBAR.Avalonia/Ui/Panels/PanelStyles.axaml"/>
+  </UserControl.Styles>
+  <StackPanel Spacing="12">
+    <TextBlock Classes="section" Text="固定" Foreground="{DynamicResource MutedFg}"/>
+
+    <StackPanel Spacing="8" Margin="0,26" IsVisible="{Binding IsEmpty}">
+      <TextBlock Classes="emptyTitle" Text="还没有固定项"/>
+      <TextBlock Classes="emptyHint" Text="{Binding EmptyHint}"/>
+    </StackPanel>
+
+    <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding !IsEmpty}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="6"/>
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:PinnedRow">
+          <Border Classes="card">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource BodyFg}"/>
+                <TextBlock Text="{Binding MetaText}" FontSize="11" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource MutedFg}"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="flat" Margin="8,0,0,0" Content="打开"
+                      Command="{Binding Open}"/>
+              <Button Grid.Column="2" Classes="flat" Margin="8,0,0,0" Content="移除"
+                      Command="{Binding Remove}"/>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

@@ -73,7 +73,9 @@ public sealed class SmokeTests : IDisposable
             new SchedulerService(c, _bus, TimeProvider.System),
             new FakeRecorder(), new FakeSound(), new LinksService(c),
             new LessonStatsService(_bus, _dir),
-            _ => { });
+            _ => { },
+            new FakePresentationService(),
+            new FakePinnedItemLauncher());
     }
 
     private SidebarWindow BuildWindow(ConfigService? config = null)

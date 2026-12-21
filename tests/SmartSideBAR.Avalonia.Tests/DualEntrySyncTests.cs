@@ -43,7 +43,9 @@ public sealed class DualEntrySyncTests : IDisposable
         new SchedulerService(_config, _bus, TimeProvider.System),
         new FakeRecorder(), new FakeSound(), new LinksService(_config),
         new LessonStatsService(_bus, _dir),
-        _ => { });
+        _ => { },
+        new FakePresentationService(),
+        new FakePinnedItemLauncher());
 
     private Palette Palette => AppTheme.From(_config.Current.Appearance);
 

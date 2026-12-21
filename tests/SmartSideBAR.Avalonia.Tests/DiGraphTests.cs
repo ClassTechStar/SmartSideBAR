@@ -34,6 +34,8 @@ public class DiGraphTests
         Require("AddSingleton<AppBarService>", "AppBar");
         Require("AddSingleton<IRecorderApi>", "录屏");
         Require("AddSingleton<IDiagnosticsService, DiagnosticsService>", "诊断");
+        Require("AddSingleton<IPresentationService>", "放映服务 (方案 §5)");
+        Require("AddSingleton<IPinnedItemLauncher,", "固定程序启动器 (方案 §7)");
     }
 
     [Fact]
@@ -86,6 +88,10 @@ public class DiGraphTests
                 Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<SmartSideBAR.Windows.Capture.LongshotService>(sp));
             services.AddSingleton<SmartSideBAR.Windows.Recording.IRecorderApi>(sp =>
                 Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<SmartSideBAR.Windows.Recording.GraphicsCaptureRecorder>(sp));
+            services.AddSingleton<SmartSideBAR.Windows.Presentation.IPresentationService,
+                SmartSideBAR.Windows.Presentation.PresentationService>();
+            services.AddSingleton<SmartSideBAR.Windows.Shell.IPinnedItemLauncher,
+                SmartSideBAR.Windows.Shell.PinnedItemLauncher>();
             services.AddSingleton<SmartSideBAR.Avalonia.WindowManager>();
 
             using var sp = services.BuildServiceProvider();

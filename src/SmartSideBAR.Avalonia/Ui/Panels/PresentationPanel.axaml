@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SmartSideBAR.Avalonia.Ui.Panels.ViewModels"
+             x:Class="SmartSideBAR.Avalonia.Ui.Panels.PresentationPanel"
+             x:DataType="vm:PresentationPanelViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="avares://SmartSideBAR.Avalonia/Ui/Panels/PanelStyles.axaml"/>
+  </UserControl.Styles>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="12">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="section" Text="放映控制" VerticalAlignment="Center"
+                   Foreground="{DynamicResource MutedFg}"/>
+        <TextBlock Grid.Column="1" Text="{Binding PositionText}" FontSize="12.5"
+                   Foreground="{DynamicResource BodyFg}" VerticalAlignment="Center"/>
+      </Grid>
+
+      <TextBlock Classes="hint" Text="{Binding StatusText}"/>
+
+      <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+        <Button Classes="flat" Content="首页" Command="{Binding FirstCommand}" IsEnabled="{Binding CanGoto}"/>
+        <Button Classes="flat" Content="上一页" Command="{Binding PrevCommand}"/>
+        <Button Classes="flat primary" Content="下一页" Command="{Binding NextCommand}"/>
+        <Button Classes="flat" Content="末页" Command="{Binding LastCommand}" IsEnabled="{Binding CanGoto}"/>
+        <Button Classes="flat" Content="黑屏" Command="{Binding BlackCommand}" IsEnabled="{Binding CanBlack}"/>
+        <Button Classes="flat" Content="白屏" Command="{Binding WhiteCommand}" IsEnabled="{Binding CanWhite}"/>
+      </WrapPanel>
+
+      <TextBlock Classes="section" Text="缩略图" IsVisible="{Binding HasThumbnails}"/>
+
+      <ItemsControl ItemsSource="{Binding Thumbnails}" IsVisible="{Binding HasThumbnails}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ThumbnailRow">
+            <Button Classes="linkRow" Margin="0,0,8,8"
+                    Command="{Binding Goto}"
+                    Width="150" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch">
+              <StackPanel Spacing="4">
+                <Border Classes="thumb" Classes.current="{Binding IsCurrent}"
+                        Height="84" ClipToBounds="True">
+                  <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+                </Border>
+                <TextBlock Text="{Binding PageText}" FontSize="11.5"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource MutedFg}"/>
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

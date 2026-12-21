@@ -30,6 +30,16 @@ public sealed record SidekickConfig
     public PolicyConfig Policy { get; init; } = new();
     public DiagnosticsConfig Diagnostics { get; init; } = new();
     public TeachingConfig Teaching { get; init; } = new();
+    /// <summary>放映模式（方案 §5）：翻页 / 黑屏 / 缩略图跳页。</summary>
+    public PresentationConfig Presentation { get; init; } = new();
+    /// <summary>固定本地程序 / 文件夹 / 媒体（方案 §7）。</summary>
+    public PinnedConfig Pinned { get; init; } = new();
+    /// <summary>课堂设置锁（方案 §8）：PBKDF2 PIN。</summary>
+    public SecurityConfig Security { get; init; } = new();
+    /// <summary>聚光灯 / 放大镜 / 焦点引导（方案 §6）。</summary>
+    public SpotlightConfig Spotlight { get; init; } = new();
+    /// <summary>界面语言（方案 §10.1）。</summary>
+    public LocalizationConfig Localization { get; init; } = new();
     /// <summary>
     /// 临时日程调整（借鉴 CW2 的 schedule overrides）: 暂停某天或改到某时刻, 跨天自动清理。
     /// </summary>
@@ -118,6 +128,11 @@ public sealed record DisplayConfig
     /// <summary>呼出/隐藏侧栏热键 (空=不注册)。路由到 sidebar-toggle。</summary>
     public string SidebarHotkey { get; init; } = "";
     /// <summary>
+    /// 指定窗口自动收起（方案 §12.3）：这些进程的前台窗口出现时侧栏自动收起，
+    /// 离开后恢复。名单为空 = 不启用。
+    /// </summary>
+    public List<string> AutoCollapseFor { get; init; } = [];
+    /// <summary>
     /// 目标显示器索引（借鉴 ClassIsland 的 WindowDockingMonitorIndex）。
     /// null = 沿用现状（跟随侧栏所在屏）; 指定后按索引定位, 越界自动回落主屏。
     /// </summary>
@@ -178,6 +193,7 @@ public sealed record WorkspaceConfig
             Modules = ["ime", "capture", "annotate", "longshot", "record", "usb", "bell"],
         },
         new WorkspacePreset { Name = "批注", Modules = ["ime", "annotate"] },
+        new WorkspacePreset { Name = "放映", Modules = ["presentation", "annotate", "timer", "miniboard"] },
     ];
 }
 

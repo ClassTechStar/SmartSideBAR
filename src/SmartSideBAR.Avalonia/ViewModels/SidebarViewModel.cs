@@ -80,6 +80,8 @@ public sealed class SidebarViewModel : INotifyPropertyChanged
         PanelKind.QuickSettings => "快捷设置",
         PanelKind.Timer => "课堂计时",
         PanelKind.Courseware => "课件",
+        PanelKind.Presentation => "放映控制",
+        PanelKind.Pinned => "固定",
         _ => "",
     };
 
@@ -287,6 +289,9 @@ public sealed class SidebarViewModel : INotifyPropertyChanged
         if (On("bell")) items.Add(NewItem("bell", PanelKind.Reminder, "提醒与通知"));
         if (On("timer")) items.Add(NewItem("timer", PanelKind.Timer, "课堂计时"));
         if (On("courseware")) items.Add(NewItem("courseware", PanelKind.Courseware, "课件"));
+        // 放映控制（方案 §5）与固定程序（方案 §7）
+        if (On("presentation")) items.Add(NewItem("presentation", PanelKind.Presentation, "放映控制"));
+        if (On("pinned")) items.Add(NewItem("pinned", PanelKind.Pinned, "固定"));
         if (On("settings")) items.Add(NewItem("settings", PanelKind.QuickSettings, "快捷设置"));
 
         // rail.order 持久化顺序（长按重排序写入）；未登记的保持内置相对顺序。

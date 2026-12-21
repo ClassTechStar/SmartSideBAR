@@ -22,6 +22,7 @@ using SmartSideBAR.Avalonia.Diagnostics;
 using SmartSideBAR.Core.Telemetry;
 using SmartSideBAR.Windows.Recording;
 using SmartSideBAR.Windows.Shell;
+using SmartSideBAR.Windows.Presentation;
 
 namespace SmartSideBAR.Avalonia;
 
@@ -42,6 +43,8 @@ public sealed class WindowManager(
     SchedulerService scheduler,
     LessonStatsService stats,
     IEventBus bus,
+    IPresentationService presentation,
+    IPinnedItemLauncher pinnedLauncher,
     ILogger<WindowManager> log)
 {
     // v1.2 设计基准 (DIP): rail 72 + 面板 380, dock 收起方块 52×52; 物理像素 = DIP × 窗口 DPI 缩放
@@ -102,7 +105,7 @@ public sealed class WindowManager(
             AppVersion, "截图/批注/录屏/设备等内置模块"));
 
         // 面板体系需要设备/调度等服务（v1.2 各 Panel 经 IPC 取数，此处同进程直调）
-        var services = new ViewModels.SidebarServices(config, appBar, ime, shell, usb, printer, scheduler, recorder, sound, links, stats, Dispatch);
+        var services = new ViewModels.SidebarServices(config, appBar, ime, shell, usb, printer, scheduler, recorder, sound, links, stats, Dispatch, presentation, pinnedLauncher);
         // 把 AppBar 的窗口几何操作挪出 WndProc 调用栈（重入 shell 调用是本项目原生崩溃的来源之一）
         appBar.Defer = action =>
             global::Avalonia.Threading.Dispatcher.UIThread.Post(action, global::Avalonia.Threading.DispatcherPriority.Background);
@@ -347,44 +350,8 @@ public sealed class WindowManager(
         appBar.UpdateWidths(railPx, expandedPx);
     }
 
-    public void RegisterConfiguredHotkeys()
-    {
-        var cfg = config.Current;
-        var disabled = cfg.Policy.DisabledModules;
-        var failed = new List<string>();
-
-        void Try(string slot, string label, string text)
-        {
-            // 空热键 = 用户主动解绑 (HotkeyService 会注销旧绑定), 不算失败
-            if (string.IsNullOrWhiteSpace(text)) return;
-            if (!hotkeys.Register(slot, text)) failed.Add(label);
-        }
-
-        if (!disabled.Contains("capture", StringComparer.OrdinalIgnoreCase))
-        {
-            Try("capture", "截图", cfg.Capture.Hotkey);
-        }
-        if (!disabled.Contains("annotate", StringComparer.OrdinalIgnoreCase))
-        {
-            Try("annotate", "批注", cfg.Capture.AnnotateHotkey);
-        }
-        if (!disabled.Contains("longshot", StringComparer.OrdinalIgnoreCase))
-        {
-            Try("longshot", "长截图", cfg.Capture.LongshotHotkey);
-        }
-        Try("floatball", "悬浮球", cfg.FloatBall.Hotkey);
-        Try("ime", "输入法切换",
-            string.IsNullOrWhiteSpace(cfg.Ime.Hotkey) ? "Ctrl+Shift+I" : cfg.Ime.Hotkey);
-        // §3.1 呼出/隐藏侧栏热键 (空=不注册); 路由 WindowRouter 已有 sidebar-toggle 分支
-        Try("sidebar-toggle", "侧栏开关", cfg.Display.SidebarHotkey);
-
-        if (failed.Count > 0)
-        {
-            // 此前只在日志里记录, 用户改完热键点保存后完全不知道没生效
-            ToastService.Instance.Show(
-                $"热键未生效（可能被其他软件占用）：{string.Join("、", failed)}", "warn");
-        }
-    }
+    /// <summary>按当前配置注册全局热键（实现见 WindowHotkeys）。</summary>
+    public void RegisterConfiguredHotkeys() => WindowHotkeys.Register(config, hotkeys);
 
     /// <summary>动作总路由: rail 按钮 / 悬浮球 / 热键 / 托盘共用 (P1-9: 实现在 WindowRouter)。</summary>
     public void Dispatch(string action) => Router.Dispatch(action);

@@ -57,6 +57,11 @@ internal sealed class CapturePanelViewModel : PanelViewModel
             })),
         new CaptureAction("板中板", SvgIcons.Load("sidebar", Palette.Dark),
             new RelayCommand(_ => Services.Dispatch("miniboard"))),
+        // 聚光 / 放大镜（方案 §6）：强调重点，不再靠关灯或走近屏幕
+        new CaptureAction("聚光", SvgIcons.Load("spotlight", Palette.Dark),
+            new RelayCommand(_ => Services.Dispatch("spotlight"))),
+        new CaptureAction("放大镜", SvgIcons.Load("spotlight", Palette.Dark),
+            new RelayCommand(_ => Services.Dispatch("spotlight-magnify"))),
     ];
 
     public ObservableCollection<RecentFileRow> RecentFiles { get; } = [];
