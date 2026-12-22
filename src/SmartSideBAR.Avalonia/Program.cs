@@ -9,6 +9,7 @@ using SmartSideBAR.Avalonia.Ui;
 using SmartSideBAR.Avalonia.Updater;
 using SmartSideBAR.Core.Configuration;
 using SmartSideBAR.Core.Diagnostics;
+using SmartSideBAR.Core.Ink;
 using SmartSideBAR.Core.Links;
 using SmartSideBAR.Core.Messaging;
 using SmartSideBAR.Core.Policy;
@@ -131,6 +132,33 @@ internal static class Program
             "SmartSideBAR (Avalonia Wave B) 启动 — config v{Version}, 侧栏 {Side} 侧, 链接 {Links} 条, 提醒 {Reminders} 条",
             config.Current.Version, config.Current.Display.SidebarSide,
             config.Current.Links.Count, config.Current.Reminders.Count);
+
+        // 墨迹引擎默认参数（方案 §6.3 / §10.1 / §10.4）: 设备画像 + 机型预设 + 笔锋
+        var inkCfg = config.Current.Ink;
+        InkCanvas.DefaultNib = inkCfg.NibMode switch
+        {
+            "off" => NibMode.Off,
+            "pressure" => NibMode.Pressure,
+            _ => NibMode.Speed,
+        };
+        var profile = inkCfg.DeviceProfile switch
+        {
+            "mouse" => InputProfiles.Mouse,
+            "touch" => InputProfiles.Touch,
+            "stylus" => InputProfiles.Stylus,
+            "tablet" => InputProfiles.Tablet,
+            _ => InputProfiles.Stylus,
+        };
+        var preset = inkCfg.BoardModel switch
+        {
+            "seewo3" => DevicePresets.SeewoGen3,
+            "seewo5" => DevicePresets.SeewoGen5,
+            "seewo6" => DevicePresets.SeewoGen6,
+            "hite" => DevicePresets.HiteVision,
+            "maxhub" => DevicePresets.MaxHub,
+            _ => DevicePresets.Generic,
+        };
+        InkCanvas.DefaultProfile = preset.Apply(profile);
 
         // 智能课堂宿主: 状态机时钟在此启动 (须在配置加载后)
         LessonModeHost.Init(config);

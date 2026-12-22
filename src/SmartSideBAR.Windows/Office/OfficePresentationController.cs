@@ -73,6 +73,27 @@ public sealed class OfficePresentationController : IPresentationController, IPre
     /// 尝试绑定到「正在放映」的实例。返回 false 表示没有放映中的演示软件。
     /// 绑定成功会刷新能力集。
     /// </summary>
+    /// <summary>
+    /// 放映联动自检（方案 §12 CheckCOM）：不改任何状态，只回答「能不能连上、会不会降级」。
+    /// </summary>
+    public PresentationAvailability Check(out string detail)
+    {
+        foreach (var progId in _progIds)
+        {
+            var instances = RunningObjectTable.Enumerate(progId);
+            if (instances.Count == 0) continue;
+            if (progId.Contains("POWERPOINT", StringComparison.OrdinalIgnoreCase))
+            {
+                detail = "Office 可用";
+                return PresentationAvailability.Office;
+            }
+            detail = "WPS 已连接 —— 能力探测失败时会降级为仅翻页";
+            return PresentationAvailability.WpsDegraded;
+        }
+        detail = "未检测到演示软件（PowerPoint / WPS）";
+        return PresentationAvailability.Unavailable;
+    }
+
     public bool Attach()
     {
         Release();

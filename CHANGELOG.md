@@ -5,6 +5,33 @@
 
 ## [Unreleased]
 
+### 深度优化第三轮（墨迹引擎：压感 / 硬件语义 / 每页墨迹 / 学科图形 / 课堂工具）
+- **真实压感**：新增 `Core/Ink/StrokeModel`（压力→宽度分段线性 0.5–1.6 倍、笔锋兜底、
+  速度衰减）与 `Core/Ink/StrokeModeler`（输入过滤 → 弧长重参数化 → α-β 滤波平滑 → 预测，
+  自研托管实现，未引第三方代码）；`Windows/Ink/StylusPressureReader` 读 WM_POINTER 原生压感与
+  笔身标志（布局不可信时自动作废，绝不把垃圾值当成「笔尾当橡皮」）
+- **笔身 / 手掌 / 指尖三种擦除语义**：`Core/Ink/InputSemantics`（笔身反转 = 按笔画擦、
+  倾斜笔尖 = 精确擦、手掌 = 范围擦且**默认关闭**、误判可撤销）
+- **双指手势仲裁**：`Core/Ink/TwoFingerGate`（第二触点 80ms 内落下取消当前单笔）；
+  `Windows/Input/SyntheticMouseFilter`（笔落下后 120ms 内忽略合成鼠标事件，防双写）
+- **每页墨迹持久化**：`Core/Ink/InkLayerStore`（演示指纹 = 路径+大小+修改时间 的哈希 + 页号；
+  自动清理保留最近 N 个演示 / M 天；可导出到文档同目录随 PPT 携带；文件指纹不符时按
+  文件名+页数兜底）
+- **学科图形库**：`Core/Ink/Shapes`（直线/虚线/点线/箭头/平行线、坐标轴与空间轴、抛物线、
+  双曲线、带焦点椭圆、正圆/虚线圆、矩形、长方体、圆柱、圆锥 —— 参数化纯几何）
+- **内置随机点名**：`Core/Teaching/RandomPicker` + `StudentRoster`（名单 CSV/文本导入、
+  安全随机与确定性种子两种模式、一轮内不重复、轮次历史可导出）
+- **厂商环境**：`Core/Presentation/AutoCollapseCatalog`（ICC 20 家白板进程折叠目录）、
+  `Windows/Presentation/FloatingBarInterceptor`（桌面画板/悬浮条拦截，**只隐藏不杀、默认关**）、
+  `Windows/Shell/ClassroomSweep`（课堂清场：先列目标 → 确认 → 优先正常关闭，强杀需二次确认）
+- **输入设备画像与机型预设**：`Core/Ink/InputProfile`（鼠标/触控/笔/数位板四套）、
+  `DevicePreset`（希沃三/五/六代、鸿合、MAXHUB）
+- **放映边界**：末页轮询兜底、`PresentationResume` 续上次页、边缘翻页区判定
+- **合规与协作**：`TOS.md`、`docs/faq.md`、`docs/signing.md`（SignPath 接入步骤）、
+  `THIRD_PARTY_NOTICES.md`（SPDX 清单）、`AGENTS.md` 增 AI 代理协作条款
+- 既有批注层保持兼容：`InkCanvas` 的公开 API 只增不改（压感/角色为可选参数），
+  文件按 partial 拆分 618 → 319 行；收笔 Catmull-Rom 平滑改为增量 α-β 平滑
+
 ### 深度优化第二轮（S7–S12：放映控制 / 聚光 / 固定程序 / 设置锁 / 拖放 / 协议）
 - **S7 放映模式（P0，本轮核心）**：新增 `Core/Presentation/`（`PageTurnGate` 翻页令牌桶、
   `PresentationCapabilities` 能力集与降级、`PresentationMonitor` 状态机

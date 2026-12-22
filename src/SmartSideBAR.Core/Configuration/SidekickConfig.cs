@@ -40,6 +40,8 @@ public sealed record SidekickConfig
     public SpotlightConfig Spotlight { get; init; } = new();
     /// <summary>界面语言（方案 §10.1）。</summary>
     public LocalizationConfig Localization { get; init; } = new();
+    /// <summary>墨迹引擎（第三轮 §6 / §7 / §10）。</summary>
+    public InkConfig Ink { get; init; } = new();
     /// <summary>
     /// 临时日程调整（借鉴 CW2 的 schedule overrides）: 暂停某天或改到某时刻, 跨天自动清理。
     /// </summary>

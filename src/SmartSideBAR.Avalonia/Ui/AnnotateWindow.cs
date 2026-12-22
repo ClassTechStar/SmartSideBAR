@@ -89,13 +89,17 @@ public sealed class AnnotateWindow : Window
             if (_ink.HasActiveStroke) return; // 多指/掌压保护: 活动笔画进行中, 第二触点不得覆盖
             var p = e.GetCurrentPoint(inkHost);
             if (!p.Properties.IsLeftButtonPressed) return;
-            _ink.BeginStroke(p.Position, e.Pointer, inkHost); // 捕获到 inkHost 自身 (B5)
+            // 真实压感 + 笔/触控角色（方案 §6.1 / §6.4）
+            _ink.BeginStroke(p.Position, e.Pointer, inkHost,
+                InkPointerInput.PressureOf(e.Pointer, p.Properties),
+                InkPointerInput.RoleOf(e.Pointer)); // 捕获到 inkHost 自身 (B5)
             e.Handled = true;
         };
         inkHost.PointerMoved += (_, e) =>
         {
             if (e.Pointer.Captured != inkHost) return;
-            _ink.ExtendStroke(e.GetCurrentPoint(inkHost).Position);
+            var pt = e.GetCurrentPoint(inkHost);
+            _ink.ExtendStroke(pt.Position, InkPointerInput.PressureOf(e.Pointer, pt.Properties));
             e.Handled = true;
         };
         inkHost.PointerReleased += (_, e) =>

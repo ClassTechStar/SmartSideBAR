@@ -25,6 +25,22 @@
 9. **文档同提交**：改威胁面的行为 → 更新 `THREAT_MODEL.md`；改用户可见行为 → `CHANGELOG.md`。
 10. **门禁全绿才提交**（见下）；不跳过 hook、不 `--amend` 已推送提交。
 
+## AI 代理协作条款（方案 §15.1）
+
+允许 AI 代理参与本仓库的协作，但必须满足以下条件：
+
+1. **审查每一行**：AI 产出的每一行改动都要有人（或代理）逐行读过、理解后才合入。
+   「看起来能跑」不是验收标准 —— 门禁（build / test / format / 行数棘轮）全绿只是**下限**。
+2. **对每一行负责**：提交者对合入的每一行代码负责，包括 AI 生成的。
+   出现缺陷时，提交者不能以「AI 写的」推责。
+3. **不虚构验证**：没有真机验证过的行为，必须在文档里写「未经真机验证」，
+   不许把「代码路径存在」写成「已验证」。
+4. **小而清晰的 PR**：一次提交只做一件事；跨层改动（Core/Windows/Avalonia）拆开说明。
+5. **不静默扩大范围**：发现计划外的问题时记录并上报，不要顺手重构无关代码。
+6. **文档同提交**：行为变更必须同时更新 `CHANGELOG.md` / `THREAT_MODEL.md` / 本文件。
+
+> 反例（不要学）：把 2000 行的巨石类写进一个文件，或在同一个提交里混入三种无关改动。
+
 ## 行数棘轮（S0）
 
 - 上限 **400 行 / 文件**（`scripts/verify_file_size.py`）。
@@ -87,6 +103,15 @@ test(core): …
 | 冷启动计时 | `Core/Diagnostics/StartupTimeline.cs`、`Avalonia/Diagnostics/StartupTimelineHost.cs` |
 | 协议注册 | `Core/Actions/SmartSidebarUriPolicy.cs`、`Windows/Shell/UrlProtocolRegistrar.cs` |
 | 本轮执行清单 | `docs/plans/optimization-round2-checklist.md` |
+| 墨迹引擎（压感/平滑/笔锋） | `Core/Ink/StrokeModel.cs`、`Core/Ink/StrokeModeler.cs` |
+| 硬件语义（笔身/手掌/指尖） | `Core/Ink/InputSemantics.cs`、`Core/Ink/TwoFingerGate.cs` |
+| 每页墨迹持久化 | `Core/Ink/InkLayerStore.cs` |
+| 学科图形库 | `Core/Ink/Shapes/*` |
+| 内置随机点名 | `Core/Teaching/RandomPicker.cs`、`StudentRoster.cs` |
+| 厂商白板折叠目录 | `Core/Presentation/AutoCollapseCatalog.cs` |
+| 悬浮条 / 桌面画板拦截 | `Windows/Presentation/FloatingBarInterceptor.cs` |
+| 课堂清场 | `Windows/Shell/ClassroomSweep.cs` |
+| 第三轮执行清单 | `docs/plans/optimization-round3-checklist.md` |
 | 兼容矩阵 | `README.compat.md` |
 
 ## 待确认

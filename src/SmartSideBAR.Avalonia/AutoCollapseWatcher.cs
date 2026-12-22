@@ -42,10 +42,16 @@ internal sealed class AutoCollapseWatcher : IDisposable
             return;
         }
 
-        var key = string.Join('|', names);
+        // §11.1: 默认名单并入 ICC 维护的 20 家白板 / 一体机进程；
+        // 用户配置 display.autoCollapseFor 是「追加」而不是「替换」。
+        var effective = names
+            .Concat(SmartSideBAR.Core.Presentation.AutoCollapseCatalog.WhiteboardProcesses)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var key = string.Join('|', effective);
         if (_policy is null || _policyKey != key)
         {
-            _policy = new AutoCollapsePolicy(names);
+            _policy = new AutoCollapsePolicy(effective);
             _policyKey = key;
         }
 
