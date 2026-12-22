@@ -21,21 +21,7 @@ public sealed record InkConfig
     /// <summary>笔身反转当橡皮。</summary>
     public bool EnablePenBarrelErase { get; init; } = true;
 
-    /// <summary>倾斜笔尖 / 指尖精确擦。</summary>
-    public bool EnableFingertipErase { get; init; } = true;
-
     /// <summary>预测时长（毫秒，0–16）；0 = 不预测。</summary>
     public double PredictionMs { get; init; } = 6;
 
-    /// <summary>屏幕边缘翻页区宽度（DIP）；0 = 关闭。</summary>
-    public double EdgePageTurnWidthDip { get; init; } = 96;
-
-    /// <summary>墨迹自动保存：保留最近多少个演示。</summary>
-    public int InkKeepPresentations { get; init; } = 30;
-
-    /// <summary>墨迹自动保存：保留多少天。</summary>
-    public int InkKeepDays { get; init; } = 180;
-
-    /// <summary>把笔迹写到文档同目录（随 PPT 携带）。</summary>
-    public bool InkPortableWithDocument { get; init; }
 }

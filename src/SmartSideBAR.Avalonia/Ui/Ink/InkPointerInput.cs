@@ -18,11 +18,14 @@ internal static class InkPointerInput
         _ => InkInputRole.Mouse,
     };
 
+    /// <summary>真实压感总开关（配置 ink.realPressure，启动时写入）。关掉则一律走速度模拟。</summary>
+    public static bool RealPressureEnabled { get; set; } = true;
+
     /// <summary>
     /// 真实压感：只有笔才有真值；鼠标 / 触控返回 null → 走速度模拟（方案 §6.3 兜底）。
     /// </summary>
     public static double? PressureOf(IPointer? pointer, PointerPointProperties props)
-        => pointer?.Type == PointerType.Pen ? props.Pressure : null;
+        => RealPressureEnabled && pointer?.Type == PointerType.Pen ? props.Pressure : null;
 
     /// <summary>接触面积归一化（0~1）：触控手掌接近 1，指尖很小，笔接近 0。</summary>
     public static double ContactAreaOf(PointerPointProperties props)

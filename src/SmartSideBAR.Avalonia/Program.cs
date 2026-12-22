@@ -158,7 +158,21 @@ internal static class Program
             "maxhub" => DevicePresets.MaxHub,
             _ => DevicePresets.Generic,
         };
-        InkCanvas.DefaultProfile = preset.Apply(profile);
+        var effectiveProfile = (preset.Apply(profile)) with
+        {
+            EnablePalmErase = inkCfg.EnablePalmErase,
+            EnablePenBarrelErase = inkCfg.EnablePenBarrelErase,
+        };
+        // 预测时长只对「本来就会预测」的设备（笔 / 数位板）生效，鼠标与触控保持 0
+        if (effectiveProfile.PredictionMs > 0)
+        {
+            effectiveProfile = effectiveProfile with
+            {
+                PredictionMs = Math.Clamp(inkCfg.PredictionMs, 0, 16),
+            };
+        }
+        InkCanvas.DefaultProfile = effectiveProfile;
+        InkPointerInput.RealPressureEnabled = inkCfg.RealPressure;
 
         // 智能课堂宿主: 状态机时钟在此启动 (须在配置加载后)
         LessonModeHost.Init(config);
