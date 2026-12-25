@@ -19,7 +19,8 @@
     </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="*,Auto" ColumnDefinitions="168,*">
+  <Grid>
+    <Grid RowDefinitions="*,Auto" ColumnDefinitions="168,*">
     <ScrollViewer Grid.Row="0" Grid.Column="0" Margin="8,0">
       <ListBox x:Name="NavList" ItemsSource="{Binding Titles}"
                SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
@@ -47,6 +48,17 @@
               Background="{DynamicResource IndicatorBar}" Foreground="{DynamicResource OnAccentFg}"
               BorderThickness="0" CornerRadius="8"
               AutomationProperties.Name="保存设置"/>
+    </Border>
+    </Grid>
+
+    <!-- 课堂设置锁（方案 §8）：未解锁时盖住全部内容，IsVisible 由 code-behind 按锁状态切换。
+         放 XAML 而不是运行时 new Border —— 页面布局只此一份，code-behind 不再构造控件。 -->
+    <Border x:Name="LockOverlay" IsVisible="False"
+            Background="{DynamicResource PanelBg}">
+      <TextBlock Text="设置已锁定，请输入课堂 PIN 后继续。"
+                 FontSize="13"
+                 Foreground="{DynamicResource MutedFg}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
   </Grid>
 </Window>

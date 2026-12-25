@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### 缺陷修复（全项目一致性审计，2026-12-25）
+- **设置锁遮罩**：未解锁时的遮罩回到 `Ui/Settings/SettingsWindow.axaml`（`LockOverlay`），
+  code-behind 不再运行时 `new Border/TextBlock`；锁状态在首帧前确定，窗口不会先闪出内容再被盖住
+- **UI 约定脚本**：`scripts/check-ui-conventions.ps1` 在 Windows PowerShell 5.1 下可运行
+  （补 UTF-8 BOM；`[System.IO.Path]::GetRelativePath` 改为 `Substring` 兼容 .NET Framework），
+  此前 5.1 直接解析失败、脚本等于不可用
+- **ADR 索引**：补 `docs/adr/adr-m4-recorder.md` / `adr-m6-ime.md` / `adr-m8-config-interop.md`，
+  `docs/adr/README.md` 与 `ARCHITECTURE.md` 里被代码注释引用的三条链接不再 404
+- **执行清单**：恢复 `docs/plans/` 的三份清单（README 与 AGENTS 仍引用，工作树误删）
+
 ### 深度优化第三轮（墨迹引擎：压感 / 硬件语义 / 每页墨迹 / 学科图形 / 课堂工具）
 - **真实压感**：新增 `Core/Ink/StrokeModel`（压力→宽度分段线性 0.5–1.6 倍、笔锋兜底、
   速度衰减）与 `Core/Ink/StrokeModeler`（输入过滤 → 弧长重参数化 → α-β 滤波平滑 → 预测，

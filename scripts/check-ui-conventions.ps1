@@ -1,4 +1,4 @@
-# UI 约定检查（M5）。
+﻿# UI 约定检查（M5）。
 # 用法: pwsh -File scripts/check-ui-conventions.ps1
 # 退出码: 0 = 通过; 1 = 存在违规。
 #
@@ -48,7 +48,8 @@ $codeRoots = @(
 foreach ($codeRoot in $codeRoots) {
     if (-not (Test-Path $codeRoot)) { continue }
     Get-ChildItem -Path $codeRoot -Recurse -Filter *.cs | ForEach-Object {
-        $relative = [System.IO.Path]::GetRelativePath($uiRoot, $_.FullName).Replace('\', '/')
+        # 不用 [System.IO.Path]::GetRelativePath：Windows PowerShell 5.1 的 .NET Framework 没有这个方法。
+        $relative = $_.FullName.Substring($uiRoot.Length).Replace('\', '/').TrimStart('/')
         if (Test-Allowlisted -RelativePath $relative -Patterns $codeAllowlist) { return }
         $lineNo = 0
         Get-Content -LiteralPath $_.FullName | ForEach-Object {
@@ -64,7 +65,7 @@ foreach ($codeRoot in $codeRoots) {
 $attributePattern = '(Foreground|Background|BorderBrush|Fill|Stroke)="(#[0-9A-Fa-f]{3,8}|White|Black)"'
 $setterPattern = 'Property="(Foreground|Background|BorderBrush|Fill|Stroke)"\s+Value="(#[0-9A-Fa-f]{3,8}|White|Black)"'
 Get-ChildItem -Path $uiRoot -Recurse -Filter *.axaml | ForEach-Object {
-    $relative = [System.IO.Path]::GetRelativePath($uiRoot, $_.FullName).Replace('\', '/')
+    $relative = $_.FullName.Substring($uiRoot.Length).Replace('\', '/').TrimStart('/')
     $lineNo = 0
     Get-Content -LiteralPath $_.FullName | ForEach-Object {
         $lineNo++
